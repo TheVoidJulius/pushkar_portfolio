@@ -6,11 +6,35 @@
 
 AI student · pre-founder · hackathon regular · New Delhi 🇮🇳
 
+### [🌐 Visit the live site](https://pushkar-portfolio-topaz.vercel.app)
+
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-r181-000000?logo=threedotjs&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-optional-3FCF8E?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
+
 [GitHub](https://github.com/TheVoidJulius) · [LinkedIn](https://www.linkedin.com/in/pushkar-panwar-1b7690381) · [LeetCode](https://leetcode.com/u/pushkar02panwar/) · [X](https://x.com/Pushkar3lg) · [Instagram](https://www.instagram.com/fwpushkar)
 
 </div>
 
 ---
+
+<details>
+<summary><b>Contents</b></summary>
+
+- [Hi, I'm Pushkar](#hi-im-pushkar-)
+- [Meet Mikuro](#meet-mikuro-)
+- [What you'll find on the site](#what-youll-find-on-the-site)
+- [Things I've built](#things-ive-built)
+- [Along the way](#along-the-way)
+- [Tech stack](#tech-stack)
+- [Run it locally](#run-it-locally)
+- [Project structure](#project-structure)
+
+</details>
 
 ## Hi, I'm Pushkar 👋
 
@@ -42,44 +66,89 @@ There's also a music player with six of my favourite songs (it docks to the side
 
 ## Things I've built
 
-- **Octova:** Hinglish-first AI video creation: clips and ideas in, captioned, creator-ready videos out.
-- **KhetKaaj:** a farmer's agent built at HackIIITD: the best mandi to sell at, eligible schemes, and more.
-- **BreakDSA:** a colourful little arcade for learning data structures and algorithms.
-- **Versus:** a neon pixel-arcade that puts two AI models head-to-head on the same prompt.
-- **IGRIS Voice:** a streaming AI chat and voice workspace.
-- **Veloura:** a premium multi-vendor marketplace.
-- **Nivaran:** need-first problem routing to uplift rural livelihoods.
-- **Attendance Shortage Predictor:** tells students how far behind they are and how to recover.
+| Project | What it is |
+|---|---|
+| **Octova** | Hinglish-first AI video creation: clips and ideas in, captioned, creator-ready videos out |
+| **KhetKaaj** | A farmer's agent built at HackIIITD: the best mandi to sell at, eligible schemes, and more |
+| **BreakDSA** | A colourful little arcade for learning data structures and algorithms |
+| **Versus** | A neon pixel-arcade that puts two AI models head-to-head on the same prompt |
+| **IGRIS Voice** | A streaming AI chat and voice workspace |
+| **Veloura** | A premium multi-vendor marketplace |
+| **Nivaran** | Need-first problem routing to uplift rural livelihoods |
+| **Attendance Shortage Predictor** | Tells students how far behind they are and how to recover |
 
 More on [my GitHub](https://github.com/TheVoidJulius).
 
 ## Along the way
 
-- Gemini Ambassador (Google) and Microsoft Student Ambassador
-- GSSoC '26 contributor
-- Hackathons: SIH, HackIIITD and ForkIT
-- 150+ problems solved on LeetCode
+- 🌟 Gemini Ambassador (Google) and Microsoft Student Ambassador
+- 🧑‍💻 GSSoC '26 contributor
+- 🏆 Hackathons: SIH, HackIIITD and ForkIT
+- 🧩 150+ problems solved on LeetCode
 
-## Made with
+## Tech stack
 
-Next.js, React, Three.js and a lot of hand-written shaders. Mikuro is built entirely from code, with no 3D model files. Her voice comes from ElevenLabs, recorded once ahead of time.
+| Layer | Tools |
+|---|---|
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| 3D and motion | Three.js with hand-written shaders, Motion, Lenis smooth scroll |
+| Styling | Tailwind CSS 4 |
+| Content and admin | Bundled JSON by default, or Supabase (Postgres + Auth + Row Level Security) for the `/admin` dashboard |
+| Assistant | Claude API for Mikuro's conversations, with a built-in rule-based fallback when no key is set |
+| Voice | ElevenLabs, recorded once ahead of time and served as static audio |
+| Hosting | Vercel |
 
-<details>
-<summary><b>Running it locally</b></summary>
+Mikuro is built entirely from code, with no 3D model files.
+
+## Run it locally
+
+**Requirements:** Node.js 20.9 or newer.
 
 ```bash
+git clone https://github.com/TheVoidJulius/pushkar_portfolio.git
+cd pushkar_portfolio
 npm install
 npm run dev        # http://localhost:3000
 ```
 
-It works out of the box with the bundled content in `supabase/seed-content.json`. Optional extras, set in `.env.local` (see `.env.example`):
+It works out of the box with the bundled content in `supabase/seed-content.json`. No keys are needed to see the full site.
 
-- **Supabase**, to edit everything from the `/admin` dashboard instead of the JSON file.
-- **ElevenLabs**, to re-record Mikuro's lines after changing them: `npm run voice:bake -- --yes`.
+### Optional extras
+
+Copy `.env.example` to `.env.local` and fill in only what you need:
+
+| Variable | What it enables |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Edit everything from the `/admin` dashboard instead of the JSON file |
+| `NEXT_PUBLIC_SITE_URL` | Correct metadata and password-reset links |
+| `ANTHROPIC_API_KEY` | Natural conversations with Mikuro (server-only) |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Re-recording Mikuro's lines (server-only) |
 
 The owner's guide to the dashboard is in [docs/CLIENT-GUIDE.md](docs/CLIENT-GUIDE.md).
 
-</details>
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` / `npm start` | Production build and server |
+| `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
+| `npm run voice:bake -- --yes` | Re-record Mikuro's voice lines with ElevenLabs |
+| `npm run db:seed:generate` | Regenerate the seed content |
+| `npm run check:security` | Check the Supabase Row Level Security policies |
+
+## Project structure
+
+```text
+src/
+├── app/            # Pages, the /admin dashboard and API routes (GitHub, TTS, contact, …)
+├── components/     # UI sections, Mikuro (momo/), the music player and admin editors
+└── lib/            # Assistant brain and tour, Supabase clients, content queries, validation
+supabase/           # Database migrations and the bundled seed-content.json
+scripts/            # Voice baking, seed generation and the RLS check
+public/             # Images, music artwork and Mikuro's pre-recorded voice
+docs/               # Dashboard guide
+```
 
 ---
 
