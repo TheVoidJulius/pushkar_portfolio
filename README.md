@@ -58,7 +58,7 @@ More on [my GitHub](https://github.com/TheVoidJulius).
 - Gemini Ambassador (Google) and Microsoft Student Ambassador
 - GSSoC '26 contributor
 - Hackathons: SIH, HackIIITD and ForkIT
-- 130+ problems solved on LeetCode
+- 150+ problems solved on LeetCode
 
 ## Made with
 
