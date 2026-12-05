@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SHARE_IMAGE } from "@/lib/share-image";
 import Link from "next/link";
 import "./resume.css";
 import { PrintButton } from "@/components/resume/PrintButton";
@@ -20,8 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       type: "profile",
       url: "/resume",
-      images: profile.profile_image_url && !profile.profile_image_url.endsWith(".svg") ? [profile.profile_image_url] : undefined,
+      images: [SHARE_IMAGE],
     },
+    twitter: { card: "summary_large_image", images: [SHARE_IMAGE] },
   };
 }
 
