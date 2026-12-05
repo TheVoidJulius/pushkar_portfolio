@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SHARE_IMAGE } from "@/lib/share-image";
 import { PublicSite } from "@/components/site/PublicSite";
 import { getPortfolioContent } from "@/lib/content/queries";
 import { withLiveStats } from "@/lib/live-stats";
@@ -18,8 +19,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: site.site_title || profile.name,
       description: site.meta_description || profile.introduction,
       type: "website",
-      images: profile.profile_image_url && !profile.profile_image_url.endsWith(".svg") ? [profile.profile_image_url] : undefined,
+      images: [SHARE_IMAGE],
     },
+    twitter: { card: "summary_large_image", images: [SHARE_IMAGE] },
   };
 }
 
