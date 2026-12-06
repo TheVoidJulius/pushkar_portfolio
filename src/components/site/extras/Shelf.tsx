@@ -2,10 +2,12 @@
 /* eslint-disable @next/next/no-img-element -- covers and logos come from storage at any size */
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Award, BadgeCheck, BookOpen, Bookmark } from "lucide-react";
+import { ArrowUpRight, Award, BadgeCheck, BookOpen, Bookmark, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { ShelfItem, ShelfKind } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
+import { SocialIcon } from "../icons";
+import { Bookshelf } from "./Bookshelf";
 
 const TABS: { kind: ShelfKind; label: string; icon: typeof BookOpen }[] = [
   { kind: "certificate", label: "Certificates", icon: Award },
@@ -120,16 +122,32 @@ function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number
   );
 }
 
+/** Sites with a recognisable mark get it; anything else gets a lettered badge. */
+const SITES: [RegExp, string, string, string][] = [
+  [/(^|\.)(x|twitter)\.com$/, "x", "#1d1d1f", "#3a3a3c"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube", "#ff2d2d", "#c4001a"],
+  [/(^|\.)github\.com$/, "github", "#24292f", "#57606a"],
+  [/(^|\.)linkedin\.com$/, "linkedin", "#0a66c2", "#004182"],
+];
+
 function BookmarkCard({ item }: { item: ShelfItem }) {
   const host = hostOf(item.url);
-  const [from, to] = palette(host || item.title);
+  const site = SITES.find(([re]) => re.test(host));
+  const [from, to] = site ? [site[2], site[3]] : palette(host || item.title);
   return (
     <Wrap
       url={item.url}
       label={item.title}
       className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[20px] bg-surface p-4 ring-1 ring-line transition duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] hover:ring-line-strong"
     >
-      <Badge text={(host || item.title).slice(0, 1).toUpperCase()} from={from} to={to} image={item.image_url} />
+      {site && !item.image_url ? (
+        <span className="relative grid size-12 shrink-0 place-items-center rounded-[14px] text-white" style={{ background: `linear-gradient(140deg, ${from}, ${to})` }}>
+          <SocialIcon platform={site[1]} className="size-5" />
+          <span aria-hidden className="absolute inset-0 rounded-[14px] ring-1 ring-white/20 ring-inset" />
+        </span>
+      ) : (
+        <Badge text={(host || item.title).slice(0, 1).toUpperCase()} from={from} to={to} image={item.image_url} />
+      )}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] leading-snug font-medium" title={item.title}>
           {item.title}
@@ -142,29 +160,7 @@ function BookmarkCard({ item }: { item: ShelfItem }) {
   );
 }
 
-function Book({ item }: { item: ShelfItem }) {
-  return (
-    <Wrap url={item.url} label={`${item.title}${item.subtitle ? ` by ${item.subtitle}` : ""}`} className="group block w-[118px] shrink-0 sm:w-[132px]">
-      <div
-        className="relative aspect-[2/3] overflow-hidden rounded-[6px_12px_12px_6px] shadow-[var(--shadow-md)] transition duration-300 [transform:perspective(600px)_rotateY(-14deg)] group-hover:[transform:perspective(600px)_rotateY(0deg)_translateY(-6px)]"
-        style={{ background: `linear-gradient(135deg, hsl(${hue(item.title)} 45% 42%), hsl(${(hue(item.title) + 40) % 360} 50% 26%))` }}
-      >
-        {item.image_url ? (
-          <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full flex-col justify-between p-3 text-white">
-            <p className="text-[13px] leading-tight font-semibold">{item.title}</p>
-            <p className="text-[11px] opacity-75">{item.subtitle}</p>
-          </div>
-        )}
-        {/* spine shading */}
-        <span className="pointer-events-none absolute inset-y-0 left-0 w-2.5 bg-gradient-to-r from-black/35 to-transparent" />
-      </div>
-      <p className="mt-3 line-clamp-2 text-[13.5px] leading-snug">{item.title}</p>
-      {item.subtitle && <p className="truncate text-[12.5px] text-ink-3">{item.subtitle}</p>}
-    </Wrap>
-  );
-}
+const BOOKMARKS_SHOWN = 6;
 
 const EMPTY: Record<ShelfKind, { title: string; text: string }> = {
   certificate: { title: "No certificates yet", text: "Courses and credentials will show up here." },
@@ -199,6 +195,7 @@ const cell = {
 export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
   // All three tabs always show; an empty one says what is coming
   const [kind, setKind] = useState<ShelfKind>(TABS.find((t) => items.some((i) => i.kind === t.kind))?.kind ?? "certificate");
+  const [more, setMore] = useState(false);
   if (items.length === 0) return null;
   const list = items.filter((i) => i.kind === kind);
   const tab = TABS.find((t) => t.kind === kind)!;
@@ -237,17 +234,7 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
             {list.length === 0 ? (
               <Empty kind={kind} />
             ) : kind === "book" ? (
-              <div className="relative">
-                <ul className="flex gap-6 overflow-x-auto px-1 pt-4 pb-6 [scrollbar-width:thin]">
-                  {list.map((i) => (
-                    <li key={i.id}>
-                      <Book item={i} />
-                    </li>
-                  ))}
-                </ul>
-                {/* the plank */}
-                <div aria-hidden className="h-2.5 rounded-full bg-gradient-to-b from-surface-3 to-surface-2 shadow-[var(--shadow-sm)]" />
-              </div>
+              <Bookshelf books={list} />
             ) : (
               <motion.ul
                 variants={grid}
@@ -256,7 +243,7 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
                 viewport={{ once: true, margin: "-60px" }}
                 className={`grid gap-3 sm:grid-cols-2 ${kind === "certificate" ? "lg:grid-cols-3" : ""}`}
               >
-                {list.map((i, idx) => {
+                {(kind === "bookmark" && !more ? list.slice(0, BOOKMARKS_SHOWN) : list).map((i, idx) => {
                   // The newest certificate goes wide when that fills the last row
                   const wide = kind === "certificate" && idx === 0 && list.length > 2 && (list.length + 1) % 3 === 0;
                   return (
@@ -266,6 +253,13 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
                   );
                 })}
               </motion.ul>
+            )}
+            {kind === "bookmark" && list.length > BOOKMARKS_SHOWN && (
+              <p className="mt-6 text-center">
+                <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="inline-flex items-center gap-1 rounded-full bg-surface px-4 py-2 text-[14px] text-ink-2 ring-1 ring-line transition hover:text-ink">
+                  {more ? "Show fewer" : `Show all ${list.length}`} <ChevronDown className={`size-4 transition ${more ? "rotate-180" : ""}`} />
+                </button>
+              </p>
             )}
           </motion.div>
         </AnimatePresence>

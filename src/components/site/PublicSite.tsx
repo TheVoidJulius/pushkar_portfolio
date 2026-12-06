@@ -17,6 +17,7 @@ import { ExperienceDial } from "./ExperienceDial";
 import { FestiveQuip } from "./FestiveQuip";
 import { GitHubActivity } from "./GitHubActivity";
 import { Hero } from "./Hero";
+import { SectionRail } from "./SectionRail";
 import { Skills } from "./Skills";
 import { VisitorCats } from "./social/VisitorCats";
 import { SmoothScroll } from "./SmoothScroll";
@@ -42,6 +43,7 @@ export function PublicSite({ content, origin, previewBanner }: { content: Portfo
       <SmoothScroll />
       {previewBanner}
       <TopNav showAssistant={show} />
+      <SectionRail />
       <main>
         <Hero profile={content.profile} showAssistant={show} />
         <Work projects={content.projects} showAssistant={show} />

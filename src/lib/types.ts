@@ -173,6 +173,8 @@ export type ShelfItem = {
   subtitle: string;
   url: string | null;
   image_url: string | null;
+  /** Books only: the spine shown on the shelf before the cover opens. */
+  spine_url?: string | null;
   year: string;
   published: boolean;
   sort_order: number;
