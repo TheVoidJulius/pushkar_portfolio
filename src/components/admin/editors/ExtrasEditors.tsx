@@ -139,7 +139,7 @@ export function ShelfEditor({ initial }: { initial: ShelfItem[] }) {
       initial={initial}
       groups={KINDS}
       schema={ShelfItemSchema}
-      blank={(order) => ({ id: "", kind: "book", title: "", subtitle: "", url: null, image_url: null, year: "", published: false, sort_order: order })}
+      blank={(order) => ({ id: "", kind: "book", title: "", subtitle: "", url: null, image_url: null, spine_url: null, year: "", published: false, sort_order: order })}
       summary={(i) => ({ title: i.title || "Untitled", subtitle: [i.subtitle, i.year].filter(Boolean).join(" · "), image: i.image_url })}
       fields={[
         { key: "kind", label: "Type", type: "select", options: KINDS.map((k) => ({ value: k.value, label: k.label.replace(/s$/, "") })) },
@@ -148,6 +148,7 @@ export function ShelfEditor({ initial }: { initial: ShelfItem[] }) {
         { key: "year", label: "Year", type: "text", max: 12 },
         { key: "url", label: "Link", type: "url", hint: "The book's page, the bookmark, or the credential URL." },
         { key: "image_url", label: "Cover / badge", type: "image", folder: "shelf", aspect: "aspect-[2/3]", hint: "Book covers look best at 2:3" },
+        { key: "spine_url", label: "Book spine", type: "image", folder: "shelf", aspect: "aspect-[1/7]", hint: "Books only. A tall, thin spine image; without one the shelf draws a spine from the title." },
       ]}
     />
   );

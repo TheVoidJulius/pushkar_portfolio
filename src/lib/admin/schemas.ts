@@ -151,6 +151,7 @@ export const ShelfItemSchema = z.object({
   subtitle: z.string().trim().max(160),
   url: optionalUrl,
   image_url: z.string().nullable(),
+  spine_url: z.string().nullable().optional(),
   year: z.string().trim().max(12),
   published: z.boolean(),
   sort_order: z.number().int(),
