@@ -119,15 +119,27 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
                 </motion.li>
               ))}
               <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22, duration: 0.35, ease }} className="mt-4 flex flex-col gap-1 border-t border-line pt-4">
+                {/* The optional sections, when they are on the page */}
                 {[
-                  { href: "/components", label: "Components" },
-                  { href: "/testimonials", label: "Testimonials" },
-                  { href: "/sponsor", label: "Sponsor" },
-                ].map((l) => (
-                  <a key={l.href} href={l.href} className="rounded-2xl px-2 py-2 text-[15px] text-ink-2 transition hover:bg-surface hover:text-ink">
-                    {l.label}
-                  </a>
-                ))}
+                  { id: "testimonials", label: "Testimonials" },
+                  { id: "shelf", label: "Shelf" },
+                  { id: "components", label: "Components" },
+                  { id: "sponsor", label: "Sponsor" },
+                ]
+                  .filter((l) => document.getElementById(l.id))
+                  .map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => {
+                        setMenu(false);
+                        scrollToSection(l.id);
+                      }}
+                      className="rounded-2xl px-2 py-2 text-left text-[15px] text-ink-2 transition hover:bg-surface hover:text-ink"
+                    >
+                      {l.label}
+                    </button>
+                  ))}
                 <button
                   type="button"
                   onClick={() => {

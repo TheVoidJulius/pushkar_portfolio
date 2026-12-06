@@ -8,7 +8,7 @@ export async function GET() {
   try {
     const activity = await getGitHubActivity();
     return Response.json(activity, {
-      headers: { "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=3600" },
+      headers: { "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=900" },
     });
   } catch (err) {
     console.error("[github] activity unavailable", err instanceof Error ? err.message : err);

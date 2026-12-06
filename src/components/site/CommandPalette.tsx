@@ -4,14 +4,11 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   AtSign,
-  Blocks,
   Clock,
   Copy,
   FileText,
-  Heart,
   Home,
   type LucideIcon,
-  MessageSquareQuote,
   Monitor,
   Moon,
   Search,
@@ -43,7 +40,9 @@ const HOME_SECTIONS: [string, string][] = [
   ["github", "GitHub activity"],
   ["about", "About"],
   ["testimonials", "Testimonials"],
-  ["shelf", "Shelf: books, bookmarks, certificates"],
+  ["shelf", "Shelf: certificates, books, bookmarks"],
+  ["components", "Components library"],
+  ["sponsor", "Sponsor"],
   ["contact", "Contact"],
 ];
 
@@ -108,7 +107,8 @@ export function CommandPalette({ email, socials = [] }: { email?: string; social
       else router.push(id === "hero" ? "/" : `/#${id}`);
     };
     const list: Item[] = [
-      ...HOME_SECTIONS.map(([id, label]) => ({
+      // Optional sections (sponsor, shelf…) only when they are on the page
+      ...HOME_SECTIONS.filter(([id]) => !onHome || typeof document === "undefined" || id === "hero" || document.getElementById(id)).map(([id, label]) => ({
         id: `section:${id}`,
         group: "Jump to",
         label,
@@ -116,9 +116,6 @@ export function CommandPalette({ email, socials = [] }: { email?: string; social
         icon: id === "hero" ? Home : ArrowRight,
         run: section(id),
       })),
-      { id: "page:components", group: "Pages", label: "Components", hint: "/components", keywords: "ui library shadcn registry", icon: Blocks, run: go("/components") },
-      { id: "page:testimonials", group: "Pages", label: "Testimonials", hint: "/testimonials", keywords: "reviews quotes", icon: MessageSquareQuote, run: go("/testimonials") },
-      { id: "page:sponsor", group: "Pages", label: "Sponsor", hint: "/sponsor", keywords: "support donate seat coffee", icon: Heart, run: go("/sponsor") },
       { id: "page:resume", group: "Pages", label: "Résumé (recruiter mode)", hint: "/resume", keywords: "cv resume", icon: FileText, run: go("/resume") },
       { id: "theme:light", group: "Theme", label: "Light theme", icon: Sun, run: () => setThemePreference("light") },
       { id: "theme:dark", group: "Theme", label: "Dark theme", icon: Moon, run: () => setThemePreference("dark") },

@@ -1,7 +1,12 @@
+"use client";
 /* eslint-disable @next/next/no-img-element -- sponsor logos from storage */
-import { Coffee, Heart } from "lucide-react";
-import Link from "next/link";
+
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRight, ChevronDown, Coffee, Heart } from "lucide-react";
+import { useState } from "react";
 import type { Sponsor, SupportSettings } from "@/lib/types";
+import { FadeUp, SectionPill } from "../Chrome";
+import { SponsorClaim } from "./SponsorClaim";
 
 export function SponsorAvatar({ s, size = 40 }: { s: Sponsor; size?: number }) {
   const inner = s.logo_url ? (
@@ -23,31 +28,89 @@ export function SponsorAvatar({ s, size = 40 }: { s: Sponsor; size?: number }) {
   );
 }
 
-/** "Kept alive by" row of sponsor avatars, plus the ways to take a seat. */
-export function SponsorStrip({ sponsors, support }: { sponsors: Sponsor[]; support: SupportSettings }) {
+const USES = ["Keeps the site ad-free", "Pays for hosting and the domain", "Pays for the AI and voice APIs", "Funds the next experiment"];
+
+/** The whole sponsor story on the home page: the pitch, the seats taken, and the claim form. */
+export function SponsorSection({ sponsors, support, n }: { sponsors: Sponsor[]; support: SupportSettings; n: number }) {
+  const [claiming, setClaiming] = useState(false);
   if (!support.enabled) return null;
+
   return (
-    <section aria-label="Sponsors" className="container-page pb-20">
-      <div className="mx-auto flex max-w-3xl flex-col items-center gap-5 rounded-[24px] bg-surface px-6 py-8 text-center">
-        <p className="text-ink-3">{sponsors.length ? "This site is kept alive by" : "No sponsors yet. The first seat is open."}</p>
-        {sponsors.length > 0 && (
-          <div className="flex flex-wrap justify-center -space-x-2">
-            {sponsors.map((s) => (
-              <SponsorAvatar key={s.id} s={s} />
-            ))}
+    <section id="sponsor" aria-labelledby="sponsor-title" className="container-page py-28 md:py-36">
+      <FadeUp className="flex flex-col items-center gap-5 text-center">
+        <h2 id="sponsor-title">
+          <SectionPill n={n}>Sponsor</SectionPill>
+        </h2>
+        <p className="font-display text-[34px] leading-tight tracking-tight md:text-[44px]">{support.headline}</p>
+        {support.blurb && <p className="max-w-xl text-ink-3">{support.blurb}</p>}
+      </FadeUp>
+
+      <FadeUp className="mx-auto mt-12 max-w-3xl">
+        <div className="relative overflow-hidden rounded-[28px] bg-surface p-6 ring-1 ring-line md:p-8">
+          <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-accent/20 blur-3xl" />
+          <div className="relative flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="text-[12.5px] tracking-wide text-ink-3 uppercase">One seat</p>
+              <p className="mt-1 text-[32px] font-semibold tracking-tight">{support.price_label}</p>
+              <p className="text-[14px] text-ink-3">No subscription. No account.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {support.checkout_url ? (
+                <a href={support.checkout_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90">
+                  <Heart className="size-4" /> Take a seat <ArrowUpRight className="size-4" />
+                </a>
+              ) : (
+                <span className="inline-flex h-11 items-center rounded-full bg-surface-2 px-5 text-[14.5px] text-ink-3">Payments open soon</span>
+              )}
+              {support.coffee_url && (
+                <a href={support.coffee_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] transition hover:bg-surface-2">
+                  <Coffee className="size-4" /> Buy me a coffee
+                </a>
+              )}
+            </div>
           </div>
-        )}
-        <div className="flex flex-wrap justify-center gap-2">
-          <Link href="/sponsor" className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-bg transition hover:opacity-90">
-            <Heart className="size-4" /> Take a seat
-          </Link>
-          {support.coffee_url && (
-            <a href={support.coffee_url} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-[14px] transition hover:bg-surface-2">
-              <Coffee className="size-4" /> Buy me a coffee
-            </a>
+          <ul className="relative mt-7 grid gap-2 sm:grid-cols-2">
+            {USES.map((u) => (
+              <li key={u} className="flex items-center gap-2 text-[15px] text-ink-2">
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden /> {u}
+              </li>
+            ))}
+          </ul>
+
+          <div className="relative mt-8 border-t border-line pt-6">
+            <p className="text-[14.5px] text-ink-3">{sponsors.length ? `Kept alive by ${sponsors.length} ${sponsors.length === 1 ? "person" : "people"}` : "Every seat is open. Be the first name up here."}</p>
+            {sponsors.length > 0 && (
+              <div className="mt-3 flex flex-wrap -space-x-2">
+                {sponsors.map((s) => (
+                  <SponsorAvatar key={s.id} s={s} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {support.claim_enabled && (
+            <div className="relative mt-6">
+              <button
+                type="button"
+                onClick={() => setClaiming((c) => !c)}
+                aria-expanded={claiming}
+                aria-controls="sponsor-claim"
+                className="inline-flex items-center gap-1.5 text-[14.5px] text-ink-2 underline-offset-4 hover:text-ink hover:underline"
+              >
+                Already paid? Claim your seat <ChevronDown className={`size-4 transition ${claiming ? "rotate-180" : ""}`} />
+              </button>
+              <AnimatePresence initial={false}>
+                {claiming && (
+                  <motion.div id="sponsor-claim" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                    <p className="mt-3 mb-5 text-[14px] text-ink-3">Add the name, link and logo you want shown. It goes up after the next check.</p>
+                    <SponsorClaim />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           )}
         </div>
-      </div>
+      </FadeUp>
     </section>
   );
 }
