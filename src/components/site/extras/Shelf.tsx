@@ -166,6 +166,26 @@ function Book({ item }: { item: ShelfItem }) {
   );
 }
 
+const EMPTY: Record<ShelfKind, { title: string; text: string }> = {
+  certificate: { title: "No certificates yet", text: "Courses and credentials will show up here." },
+  book: { title: "The shelf is still being stocked", text: "Books I've read and recommend are coming soon." },
+  bookmark: { title: "Bookmarks coming soon", text: "Tools, articles and sites I keep going back to." },
+};
+
+function Empty({ kind }: { kind: ShelfKind }) {
+  const Icon = TABS.find((t) => t.kind === kind)!.icon;
+  const { title, text } = EMPTY[kind];
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-[24px] border border-dashed border-line-strong px-6 py-12 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-surface text-ink-3">
+        <Icon className="size-5" />
+      </span>
+      <p className="text-[16px] font-medium">{title}</p>
+      <p className="text-[14.5px] text-ink-3">{text}</p>
+    </div>
+  );
+}
+
 const grid = {
   hidden: {},
   show: { transition: { staggerChildren: 0.06 } },
@@ -177,9 +197,9 @@ const cell = {
 
 /** Certificates, books and bookmarks, in tabs. */
 export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
-  const tabs = TABS.filter((t) => items.some((i) => i.kind === t.kind));
-  const [kind, setKind] = useState<ShelfKind>(tabs[0]?.kind ?? "certificate");
-  if (tabs.length === 0) return null;
+  // All three tabs always show; an empty one says what is coming
+  const [kind, setKind] = useState<ShelfKind>(TABS.find((t) => items.some((i) => i.kind === t.kind))?.kind ?? "certificate");
+  if (items.length === 0) return null;
   const list = items.filter((i) => i.kind === kind);
   const tab = TABS.find((t) => t.kind === kind)!;
   const count = (k: ShelfKind) => items.filter((i) => i.kind === k).length;
@@ -191,32 +211,32 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
           <SectionPill n={n}>Shelf</SectionPill>
         </h2>
         <p className="max-w-md text-ink-3">What I&apos;ve earned, what I read, and what I keep coming back to.</p>
-        {tabs.length > 1 && (
-          <div role="tablist" aria-label="Shelf" className="flex gap-1 rounded-full bg-surface p-1 ring-1 ring-line">
-            {tabs.map((t) => (
-              <button
-                key={t.kind}
-                type="button"
-                role="tab"
-                aria-selected={kind === t.kind}
-                aria-controls="shelf-panel"
-                onClick={() => setKind(t.kind)}
-                className="relative flex items-center gap-2 rounded-full px-4 py-2 text-[14px] transition"
-              >
-                {kind === t.kind && <motion.span layoutId="shelf-tab" className="absolute inset-0 rounded-full bg-bg shadow-[var(--shadow-sm)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                <t.icon className={`relative size-4 ${kind === t.kind ? "text-ink" : "text-ink-3"}`} />
-                <span className={`relative ${kind === t.kind ? "text-ink" : "text-ink-3"}`}>{t.label}</span>
-                <span className="relative text-[12px] text-ink-3 tabular-nums">{count(t.kind)}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div role="tablist" aria-label="Shelf" className="flex gap-1 rounded-full bg-surface p-1 ring-1 ring-line">
+          {TABS.map((t) => (
+            <button
+              key={t.kind}
+              type="button"
+              role="tab"
+              aria-selected={kind === t.kind}
+              aria-controls="shelf-panel"
+              onClick={() => setKind(t.kind)}
+              className="relative flex items-center gap-2 rounded-full px-3 py-2 text-[14px] transition sm:px-4"
+            >
+              {kind === t.kind && <motion.span layoutId="shelf-tab" className="absolute inset-0 rounded-full bg-bg shadow-[var(--shadow-sm)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              <t.icon className={`relative hidden size-4 sm:block ${kind === t.kind ? "text-ink" : "text-ink-3"}`} />
+              <span className={`relative ${kind === t.kind ? "text-ink" : "text-ink-3"}`}>{t.label}</span>
+              <span className="relative text-[12px] text-ink-3 tabular-nums">{count(t.kind)}</span>
+            </button>
+          ))}
+        </div>
       </FadeUp>
 
       <div id="shelf-panel" role="tabpanel" aria-label={tab.label} className="mx-auto mt-12 max-w-5xl">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={kind} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22 }}>
-            {kind === "book" ? (
+            {list.length === 0 ? (
+              <Empty kind={kind} />
+            ) : kind === "book" ? (
               <div className="relative">
                 <ul className="flex gap-6 overflow-x-auto px-1 pt-4 pb-6 [scrollbar-width:thin]">
                   {list.map((i) => (
