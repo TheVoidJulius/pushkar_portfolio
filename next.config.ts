@@ -22,6 +22,15 @@ const nextConfig: NextConfig = {
     // Local Supabase runs on 127.0.0.1 during development
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
   },
+  // Everything lives on the one page now; old links land on their section
+  async redirects() {
+    return [
+      { source: "/components", destination: "/#components", permanent: true },
+      { source: "/components/:slug", destination: "/#components/:slug", permanent: true },
+      { source: "/testimonials", destination: "/#testimonials", permanent: true },
+      { source: "/sponsor", destination: "/#sponsor", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

@@ -118,7 +118,7 @@ function SupportPanel({ initial }: { initial: SupportSettings }) {
         </div>
         <Toggle checked={v.claim_enabled} onChange={(x) => f.set("claim_enabled", x)} label="Let sponsors claim their seat" description="After paying, they send their name, link and logo; it arrives below as a draft" />
       </Panel>
-      <SaveBar dirty={f.dirty} saving={saving} onSave={save} onReset={f.reset} viewHref="/sponsor" />
+      <SaveBar dirty={f.dirty} saving={saving} onSave={save} onReset={f.reset} viewHref="/#sponsor" />
     </div>
   );
 }

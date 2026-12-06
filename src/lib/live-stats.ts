@@ -6,14 +6,14 @@ import type { PortfolioContent } from "@/lib/types";
 /**
  * Live GitHub + LeetCode numbers for the hero stats and the About highlight.
  *
- * Stored values stay the source of truth: every lookup is cached for a few
- * hours, has a short timeout, and on ANY failure the stored value is kept.
+ * Stored values stay the source of truth: every lookup is cached for ~20 minutes,
+ * has a short timeout, and on ANY failure the stored value is kept.
  * Stats are matched by label keywords, so no schema change is needed and the
  * admin can still edit the text freely (an unmatched label is left alone).
  */
 
 const LEETCODE_USERNAME = process.env.LEETCODE_USERNAME?.trim() || "pushkar02panwar";
-const REVALIDATE_S = 3 * 60 * 60;
+const REVALIDATE_S = 20 * 60; // short enough that commits show up the same hour
 
 type LeetCode = { total: number; easy: number; medium: number; hard: number };
 type GitHub = { contributions: number | null; repos: number | null };

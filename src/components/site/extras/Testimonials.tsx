@@ -1,8 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- small avatars from storage */
 
-import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { useState } from "react";
 import type { Testimonial } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
 
@@ -34,33 +34,35 @@ export function TestimonialCard({ t }: { t: Testimonial }) {
   );
 }
 
-/** Home page: featured testimonials (or the first few) and a link to the rest. */
-export function Testimonials({ items }: { items: Testimonial[] }) {
+/** Featured testimonials first; the rest open in place. */
+export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: number }) {
+  const [all, setAll] = useState(false);
   if (items.length === 0) return null;
-  const featured = items.filter((t) => t.featured);
-  const shown = (featured.length ? featured : items).slice(0, 6);
+  const ordered = [...items.filter((t) => t.featured), ...items.filter((t) => !t.featured)];
+  const shown = all ? ordered : ordered.slice(0, 6);
 
   return (
     <section id="testimonials" aria-labelledby="testimonials-title" className="container-page py-28 md:py-36">
       <FadeUp className="flex flex-col items-center gap-4 text-center">
         <h2 id="testimonials-title">
-          <SectionPill n={6}>What people said</SectionPill>
+          <SectionPill n={n}>What people said</SectionPill>
         </h2>
       </FadeUp>
-      <ul className="mx-auto mt-14 flex max-w-5xl flex-wrap justify-center gap-3">
+      {/* Masonry via CSS columns: quotes of any length pack neatly */}
+      <ul className="mx-auto mt-14 max-w-5xl gap-3 [column-fill:_balance] sm:columns-2 lg:columns-3">
         {shown.map((t, i) => (
-          <li key={t.id} className="w-full md:w-[calc(50%-6px)] lg:w-[calc(33.333%-8px)]">
-            <FadeUp delay={(i % 3) * 0.06} className="h-full">
+          <li key={t.id} className="mb-3 break-inside-avoid">
+            <FadeUp delay={(i % 3) * 0.06}>
               <TestimonialCard t={t} />
             </FadeUp>
           </li>
         ))}
       </ul>
-      {items.length > shown.length && (
+      {ordered.length > 6 && (
         <p className="mt-8 text-center">
-          <Link href="/testimonials" className="inline-flex items-center gap-1 text-ink-3 underline-offset-4 hover:text-ink hover:underline">
-            All {items.length} testimonials <ArrowUpRight className="size-4" />
-          </Link>
+          <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="inline-flex items-center gap-1 text-ink-3 underline-offset-4 hover:text-ink hover:underline">
+            {all ? "Show fewer" : `Show all ${ordered.length}`} <ChevronDown className={`size-4 transition ${all ? "rotate-180" : ""}`} />
+          </button>
         </p>
       )}
     </section>
