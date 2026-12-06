@@ -67,7 +67,10 @@ function Row({ item, icon: Icon }: { item: ShelfItem; icon: typeof BookOpen }) {
         {item.image_url ? <img src={item.image_url} alt="" loading="lazy" className="h-full w-full object-cover" /> : <Icon className="size-[18px]" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px]">{item.title}</span>
+        {/* Long certificate names wrap to two lines instead of being cut off */}
+        <span className="line-clamp-2 text-[15px] leading-snug" title={item.title}>
+          {item.title}
+        </span>
         <span className="block truncate text-[13px] text-ink-3">{[item.subtitle || host, item.year].filter(Boolean).join(" · ")}</span>
       </span>
       {item.url && <ArrowUpRight className="size-4 shrink-0 text-ink-3 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink" />}
