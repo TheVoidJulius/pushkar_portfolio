@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "press-button",
+  "type": "registry:component",
+  "title": "Press button",
+  "description": "A beveled button that flips from its label, to a spinner, to a confirmation while your async action runs.",
+  "dependencies": [
+    "motion",
+    "lucide-react"
+  ],
+  "files": [
+    {
+      "path": "registry/ui/press-button.tsx",
+      "type": "registry:component",
+      "target": "components/ui/press-button.tsx",
+      "content": "\"use client\";\n\nimport { AnimatePresence, motion } from \"motion/react\";\nimport { Check, Loader2 } from \"lucide-react\";\nimport { type ButtonHTMLAttributes, useState } from \"react\";\n\ntype State = \"idle\" | \"loading\" | \"done\";\n\nexport type PressButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, \"onClick\" | \"children\"> & {\n  /** Runs on press. The button shows a spinner until it resolves. */\n  onPress?: () => Promise<unknown> | unknown;\n  label?: string;\n  doneLabel?: string;\n  /** How long the confirmation stays before resetting (ms). */\n  resetAfter?: number;\n};\n\n/** A beveled button that flips from label, to spinner, to a confirmation. */\nexport function PressButton({ onPress, label = \"Deploy\", doneLabel = \"Deployed\", resetAfter = 1800, className = \"\", disabled, ...props }: PressButtonProps) {\n  const [state, setState] = useState<State>(\"idle\");\n\n  const press = async () => {\n    if (state !== \"idle\") return;\n    setState(\"loading\");\n    try {\n      await onPress?.();\n      setState(\"done\");\n      setTimeout(() => setState(\"idle\"), resetAfter);\n    } catch {\n      setState(\"idle\");\n    }\n  };\n\n  return (\n    <button\n      type=\"button\"\n      onClick={press}\n      disabled={disabled || state === \"loading\"}\n      aria-live=\"polite\"\n      className={`relative inline-flex h-11 min-w-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-900 bg-gradient-to-b from-zinc-700 to-zinc-900 px-5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#18181b,0_4px_10px_-2px_rgba(0,0,0,0.4)] transition-[transform,box-shadow] active:translate-y-[2px] active:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_0_0_#18181b,0_1px_4px_-1px_rgba(0,0,0,0.4)] disabled:cursor-wait dark:border-zinc-300 dark:from-white dark:to-zinc-200 dark:text-zinc-900 dark:shadow-[inset_0_1px_0_white,0_2px_0_#a1a1aa,0_4px_10px_-2px_rgba(0,0,0,0.6)] ${className}`}\n      {...props}\n    >\n      <AnimatePresence mode=\"popLayout\" initial={false}>\n        <motion.span\n          key={state}\n          initial={{ y: 18, opacity: 0, filter: \"blur(4px)\" }}\n          animate={{ y: 0, opacity: 1, filter: \"blur(0px)\" }}\n          exit={{ y: -18, opacity: 0, filter: \"blur(4px)\" }}\n          transition={{ type: \"spring\", stiffness: 500, damping: 32 }}\n          className=\"flex items-center gap-2\"\n        >\n          {state === \"loading\" && <Loader2 className=\"size-4 animate-spin\" aria-label=\"Working\" />}\n          {state === \"done\" && (\n            <>\n              <Check className=\"size-4\" /> {doneLabel}\n            </>\n          )}\n          {state === \"idle\" && label}\n        </motion.span>\n      </AnimatePresence>\n    </button>\n  );\n}\n"
+    }
+  ]
+}

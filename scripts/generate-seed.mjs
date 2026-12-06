@@ -49,6 +49,11 @@ for (const { skills, ...cat } of content.skillCategories) {
 }
 sql += "\n";
 for (const e of content.experiences) sql += upsertRow("experiences", e);
+sql += "\n";
+if (content.support) sql += upsertRow("support_settings", { id: 1, ...content.support });
+for (const t of content.testimonials ?? []) sql += upsertRow("testimonials", t);
+for (const s of content.sponsors ?? []) sql += upsertRow("sponsors", s);
+for (const i of content.shelf ?? []) sql += upsertRow("shelf_items", i);
 
 writeFileSync(path.join(root, "supabase/seed.sql"), sql);
 console.log("Wrote supabase/seed.sql");

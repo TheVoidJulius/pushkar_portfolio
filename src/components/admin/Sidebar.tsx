@@ -2,8 +2,10 @@
 /* eslint-disable @next/next/no-img-element -- tiny static avatar */
 
 import {
+  BookOpen,
   Bot,
   Briefcase,
+  HeartHandshake,
   ExternalLink,
   FolderKanban,
   Home,
@@ -11,6 +13,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  MessageSquareQuote,
   Settings,
   Sparkles,
   User,
@@ -29,6 +32,9 @@ const NAV = [
   { href: "/admin/skills", label: "Skills", icon: Sparkles },
   { href: "/admin/experience", label: "Experience", icon: Briefcase },
   { href: "/admin/about", label: "About", icon: User },
+  { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote },
+  { href: "/admin/shelf", label: "Shelf", icon: BookOpen },
+  { href: "/admin/sponsors", label: "Sponsors", icon: HeartHandshake },
   { href: "/admin/contact", label: "Contact", icon: Mail },
   { href: "/admin/assistant", label: "AI Assistant", icon: Bot },
   { href: "/admin/settings", label: "Settings", icon: Settings },

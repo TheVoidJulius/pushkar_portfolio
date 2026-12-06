@@ -1,0 +1,113 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "pushkar",
+  "homepage": "/components",
+  "items": [
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "press-button",
+      "type": "registry:component",
+      "title": "Press button",
+      "description": "A beveled button that flips from its label, to a spinner, to a confirmation while your async action runs.",
+      "dependencies": [
+        "motion",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/press-button.tsx",
+          "type": "registry:component",
+          "target": "components/ui/press-button.tsx"
+        }
+      ]
+    },
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "copy-command",
+      "type": "registry:component",
+      "title": "Copy command",
+      "description": "An install command with npm, pnpm, yarn and bun tabs and one-click copy. Remembers the visitor's package manager.",
+      "dependencies": [
+        "motion",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/copy-command.tsx",
+          "type": "registry:component",
+          "target": "components/ui/copy-command.tsx"
+        }
+      ]
+    },
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "emoji-reactions",
+      "type": "registry:component",
+      "title": "Emoji reactions",
+      "description": "A reaction picker with spring feedback and counts. The visitor's own reactions are saved locally.",
+      "dependencies": [
+        "motion",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/emoji-reactions.tsx",
+          "type": "registry:component",
+          "target": "components/ui/emoji-reactions.tsx"
+        }
+      ]
+    },
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "usage-card",
+      "type": "registry:component",
+      "title": "Usage card",
+      "description": "A nested quota card with status pills and labelled progress bars that fill in as they scroll into view.",
+      "dependencies": [
+        "motion"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/usage-card.tsx",
+          "type": "registry:component",
+          "target": "components/ui/usage-card.tsx"
+        }
+      ]
+    },
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "sinking-todo",
+      "type": "registry:component",
+      "title": "Sinking todo",
+      "description": "A todo list where completed items strike through and sink smoothly to the bottom.",
+      "dependencies": [
+        "motion",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/sinking-todo.tsx",
+          "type": "registry:component",
+          "target": "components/ui/sinking-todo.tsx"
+        }
+      ]
+    },
+    {
+      "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+      "name": "stack-rolodex",
+      "type": "registry:component",
+      "title": "Stack rolodex",
+      "description": "\"I build with ___\": a pill that rolls through your stack like a rolodex, with depth, blur and an edge fade.",
+      "dependencies": [
+        "motion"
+      ],
+      "files": [
+        {
+          "path": "registry/ui/stack-rolodex.tsx",
+          "type": "registry:component",
+          "target": "components/ui/stack-rolodex.tsx"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "stack-rolodex",
+  "type": "registry:component",
+  "title": "Stack rolodex",
+  "description": "\"I build with ___\": a pill that rolls through your stack like a rolodex, with depth, blur and an edge fade.",
+  "dependencies": [
+    "motion"
+  ],
+  "files": [
+    {
+      "path": "registry/ui/stack-rolodex.tsx",
+      "type": "registry:component",
+      "target": "components/ui/stack-rolodex.tsx",
+      "content": "\"use client\";\n\nimport { AnimatePresence, motion, useReducedMotion } from \"motion/react\";\nimport { useEffect, useState } from \"react\";\n\n/**\n * \"I build with ___\": a pill that rolls through a list like a rolodex,\n * with depth, blur and a soft edge fade. Pauses on hover.\n */\nexport function StackRolodex({\n  prefix = \"I build with\",\n  items = [\"Next.js\", \"TypeScript\", \"Three.js\", \"Supabase\", \"Tailwind\", \"Claude\"],\n  interval = 1600,\n}: {\n  prefix?: string;\n  items?: string[];\n  interval?: number;\n}) {\n  const [i, setI] = useState(0);\n  const [paused, setPaused] = useState(false);\n  const reduce = useReducedMotion();\n\n  useEffect(() => {\n    if (paused || items.length < 2) return;\n    const id = setInterval(() => setI((x) => (x + 1) % items.length), interval);\n    return () => clearInterval(id);\n  }, [paused, items.length, interval]);\n\n  return (\n    <p\n      className=\"flex flex-wrap items-center gap-2 text-lg text-zinc-600 dark:text-zinc-400\"\n      onMouseEnter={() => setPaused(true)}\n      onMouseLeave={() => setPaused(false)}\n    >\n      {prefix}\n      <span\n        className=\"relative inline-grid h-10 min-w-32 overflow-hidden rounded-full border border-zinc-200 bg-white px-4 shadow-sm [perspective:400px] dark:border-zinc-800 dark:bg-zinc-900\"\n        style={{ maskImage: \"linear-gradient(to bottom, transparent, black 30%, black 70%, transparent)\" }}\n        aria-live=\"polite\"\n      >\n        <AnimatePresence mode=\"popLayout\" initial={false}>\n          <motion.span\n            key={items[i]}\n            className=\"col-start-1 row-start-1 grid place-items-center font-medium text-zinc-900 dark:text-white\"\n            initial={reduce ? { opacity: 0 } : { rotateX: -90, y: 22, opacity: 0, filter: \"blur(3px)\" }}\n            animate={{ rotateX: 0, y: 0, opacity: 1, filter: \"blur(0px)\" }}\n            exit={reduce ? { opacity: 0 } : { rotateX: 90, y: -22, opacity: 0, filter: \"blur(3px)\" }}\n            transition={{ type: \"spring\", stiffness: 260, damping: 24 }}\n          >\n            {items[i]}\n          </motion.span>\n        </AnimatePresence>\n      </span>\n    </p>\n  );\n}\n"
+    }
+  ]
+}

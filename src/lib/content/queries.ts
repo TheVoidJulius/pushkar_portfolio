@@ -8,8 +8,12 @@ import type {
   Experience,
   PortfolioContent,
   Project,
+  ShelfItem,
   Skill,
   SkillCategory,
+  Sponsor,
+  SupportSettings,
+  Testimonial,
 } from "../types";
 
 const renamed = (s: string) => (s ?? "").replace(/\bMomo\b/g, "Mikuro");
@@ -79,6 +83,45 @@ const loadRows = cache(async () => {
 });
 
 /**
+ * Testimonials, sponsors, the shelf and the sponsor settings. These tables
+ * came in a later migration, so unlike the core content a failure here
+ * (most likely: the migration hasn't been run yet) never takes the site
+ * down. The sections simply stay empty and the error is logged.
+ *
+ * Sponsors are read through the public_sponsors view, which leaves out the
+ * private contact column; the admin reads the table itself (RLS allows it).
+ */
+const loadExtras = cache(async (asAdmin: boolean) => {
+  const supabase = await createSupabaseServerClient();
+  const [testimonials, sponsors, shelf, support] = await Promise.all([
+    supabase.from("testimonials").select("*").order("sort_order").order("created_at"),
+    asAdmin
+      ? supabase.from("sponsors").select("*").order("sort_order").order("created_at")
+      : supabase.from("public_sponsors").select("*").order("sort_order").order("created_at"),
+    supabase.from("shelf_items").select("*").order("sort_order").order("created_at"),
+    supabase.from("support_settings").select("*").eq("id", 1).maybeSingle(),
+  ]);
+  const failed = [testimonials, sponsors, shelf, support].find((r) => r.error)?.error;
+  if (failed) {
+    console.warn("[content] extras unavailable (run the 20261206 migration?):", failed.message);
+    return null;
+  }
+  return {
+    testimonials: (testimonials.data ?? []) as Testimonial[],
+    sponsors: (sponsors.data ?? []) as Sponsor[],
+    shelf: (shelf.data ?? []) as ShelfItem[],
+    support: (support.data ?? demoContent.support) as SupportSettings,
+  };
+});
+
+const emptyExtras = {
+  testimonials: [] as Testimonial[],
+  sponsors: [] as Sponsor[],
+  shelf: [] as ShelfItem[],
+  support: { ...demoContent.support, enabled: false } as SupportSettings,
+};
+
+/**
  * Loads all portfolio content from Supabase — the single source of truth
  * for the public site AND the AI assistant.
  *
@@ -96,9 +139,13 @@ export async function getPortfolioContent(
 ): Promise<{ content: PortfolioContent; source: ContentSource }> {
   if (!isSupabaseConfigured) return { content: demoContent, source: "demo" };
 
-  const { site, profile, about, contact, assistant, projects, categories, skills, experiences } = await loadRows();
-  const allSkills = (skills.data ?? []) as Skill[];
   const includeDrafts = Boolean(opts.includeDrafts);
+  const [{ site, profile, about, contact, assistant, projects, categories, skills, experiences }, extras] = await Promise.all([
+    loadRows(),
+    loadExtras(includeDrafts),
+  ]);
+  const allSkills = (skills.data ?? []) as Skill[];
+  const x = extras ?? emptyExtras;
 
   return {
     source: "supabase",
@@ -114,6 +161,10 @@ export async function getPortfolioContent(
         ...c,
         skills: allSkills.filter((s) => s.category_id === c.id),
       })),
+      testimonials: x.testimonials.filter((t) => includeDrafts || t.published),
+      sponsors: x.sponsors.filter((s) => includeDrafts || s.published !== false),
+      shelf: x.shelf.filter((i) => includeDrafts || i.published),
+      support: x.support,
     },
   };
 }

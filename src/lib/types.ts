@@ -134,6 +134,62 @@ export type AssistantSettings = {
   updated_at?: string;
 };
 
+export type Testimonial = {
+  id: string;
+  name: string;
+  role: string;
+  quote: string;
+  avatar_url: string | null;
+  source_url: string | null;
+  /** Where it was said, e.g. "X", "LinkedIn", "Reddit". */
+  source: string;
+  featured: boolean;
+  published: boolean;
+  sort_order: number;
+  updated_at?: string;
+};
+
+export type Sponsor = {
+  id: string;
+  name: string;
+  url: string | null;
+  logo_url: string | null;
+  note: string;
+  /** Private (admin only): how to reach them / match the payment. */
+  contact?: string;
+  published?: boolean;
+  sort_order: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ShelfKind = "book" | "bookmark" | "certificate";
+
+export type ShelfItem = {
+  id: string;
+  kind: ShelfKind;
+  title: string;
+  /** Author for books, site for bookmarks, issuer for certificates. */
+  subtitle: string;
+  url: string | null;
+  image_url: string | null;
+  year: string;
+  published: boolean;
+  sort_order: number;
+  updated_at?: string;
+};
+
+export type SupportSettings = {
+  enabled: boolean;
+  headline: string;
+  blurb: string;
+  price_label: string;
+  checkout_url: string | null;
+  coffee_url: string | null;
+  claim_enabled: boolean;
+  updated_at?: string;
+};
+
 export type PortfolioContent = {
   site: SiteSettings;
   profile: Profile;
@@ -143,6 +199,10 @@ export type PortfolioContent = {
   about: AboutContent;
   contact: ContactDetails;
   assistant: AssistantSettings;
+  testimonials: Testimonial[];
+  sponsors: Sponsor[];
+  shelf: ShelfItem[];
+  support: SupportSettings;
 };
 
 /** Where the content came from — shown in admin so nobody is confused. */

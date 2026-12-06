@@ -675,5 +675,51 @@
       "Which hackathons has he done?",
       "How can I contact Pushkar?"
     ]
+  },
+  "testimonials": [],
+  "sponsors": [],
+  "shelf": [
+    {
+      "id": "bb75f8e7-d41b-5c58-8da3-a8d2f023ad13",
+      "kind": "certificate",
+      "title": "Gemini Ambassador",
+      "subtitle": "Google",
+      "url": null,
+      "image_url": null,
+      "year": "2026",
+      "published": true,
+      "sort_order": 0
+    },
+    {
+      "id": "adcd5177-738b-5d03-b772-5904e48a68b3",
+      "kind": "certificate",
+      "title": "Microsoft Learn Student Ambassador",
+      "subtitle": "Microsoft",
+      "url": null,
+      "image_url": null,
+      "year": "2026",
+      "published": true,
+      "sort_order": 1
+    },
+    {
+      "id": "62ecff6a-ff87-59a0-9d89-10325855295f",
+      "kind": "certificate",
+      "title": "GirlScript Summer of Code '26 contributor",
+      "subtitle": "GSSoC",
+      "url": null,
+      "image_url": null,
+      "year": "2026",
+      "published": true,
+      "sort_order": 2
+    }
+  ],
+  "support": {
+    "enabled": true,
+    "headline": "Take a seat.",
+    "blurb": "One small, one-time payment. No subscription. Your name (and logo, if you like) goes up on the site, and the money keeps it ad-free and pays for hosting, the domain and Mikuro's voice.",
+    "price_label": "$5 · one time",
+    "checkout_url": null,
+    "coffee_url": null,
+    "claim_enabled": true
   }
 }

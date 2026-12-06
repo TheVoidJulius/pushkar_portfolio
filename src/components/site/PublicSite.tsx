@@ -11,6 +11,7 @@ import { MusicPlayer } from "../music/MusicPlayer";
 import { About } from "./About";
 import { BottomChips, TopNav } from "./Chrome";
 import { CinematicIntro } from "./CinematicIntro";
+import { CommandPalette } from "./CommandPalette";
 import { Contact } from "./Contact";
 import { ExperienceDial } from "./ExperienceDial";
 import { FestiveQuip } from "./FestiveQuip";
@@ -20,6 +21,9 @@ import { Skills } from "./Skills";
 import { VisitorCats } from "./social/VisitorCats";
 import { SmoothScroll } from "./SmoothScroll";
 import { Work } from "./Work";
+import { Shelf } from "./extras/Shelf";
+import { SponsorStrip } from "./extras/SponsorStrip";
+import { Testimonials } from "./extras/Testimonials";
 
 export function PublicSite({ content, previewBanner }: { content: PortfolioContent; previewBanner?: React.ReactNode }) {
   const show = content.site.show_assistant;
@@ -38,8 +42,12 @@ export function PublicSite({ content, previewBanner }: { content: PortfolioConte
         <ExperienceDial items={content.experiences} showAssistant={show} />
         <GitHubActivity showAssistant={show} />
         <About about={content.about} name={content.profile.name} showAssistant={show} />
+        <Testimonials items={content.testimonials} />
+        <Shelf items={content.shelf} n={content.testimonials.length ? 7 : 6} />
+        <SponsorStrip sponsors={content.sponsors} support={content.support} />
       </main>
       <Contact contact={content.contact} name={content.profile.name} footerNote={content.site.footer_note} showAssistant={show} />
+      <CommandPalette email={content.contact.email} socials={content.contact.socials} />
       <MusicPlayer />
       <VisitorCats />
       {show && <FestiveQuip />}
