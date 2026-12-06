@@ -13,7 +13,8 @@
     "placeholders": "node scripts/generate-placeholders.mjs",
     "voice:bake": "tsx --env-file=.env.local scripts/bake-voice.mts",
     "check:security": "node --env-file=.env.local scripts/rls-check.mjs",
-    "registry:build": "node scripts/build-registry.mjs"
+    "registry:build": "node scripts/build-registry.mjs",
+    "icons": "node scripts/build-icons.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
