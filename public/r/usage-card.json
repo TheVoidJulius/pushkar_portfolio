@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "usage-card",
+  "type": "registry:component",
+  "title": "Usage card",
+  "description": "A nested quota card with status pills and labelled progress bars that fill in as they scroll into view.",
+  "dependencies": [
+    "motion"
+  ],
+  "files": [
+    {
+      "path": "registry/ui/usage-card.tsx",
+      "type": "registry:component",
+      "target": "components/ui/usage-card.tsx",
+      "content": "\"use client\";\n\nimport { motion } from \"motion/react\";\n\nexport type UsageRow = { label: string; used: number; limit: number; unit?: string };\n\nconst status = (pct: number) =>\n  pct >= 90\n    ? { text: \"Almost out\", cls: \"bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300\", bar: \"bg-rose-500\" }\n    : pct >= 70\n      ? { text: \"Running high\", cls: \"bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300\", bar: \"bg-amber-500\" }\n      : { text: \"Healthy\", cls: \"bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300\", bar: \"bg-emerald-500\" };\n\nconst fmt = (n: number) => new Intl.NumberFormat(\"en\", { notation: n >= 10_000 ? \"compact\" : \"standard\" }).format(n);\n\n/** A nested quota card: one row per limit, each with a status pill and labelled bar. */\nexport function UsageCard({\n  title = \"Usage this month\",\n  plan = \"Hobby\",\n  rows = [\n    { label: \"API requests\", used: 7_420, limit: 10_000 },\n    { label: \"Storage\", used: 0.6, limit: 1, unit: \"GB\" },\n    { label: \"Seats\", used: 3, limit: 3 },\n  ],\n}: {\n  title?: string;\n  plan?: string;\n  rows?: UsageRow[];\n}) {\n  return (\n    <div className=\"w-full max-w-sm rounded-3xl border border-zinc-200 bg-zinc-100 p-1.5 dark:border-zinc-800 dark:bg-zinc-900\">\n      <div className=\"flex items-center justify-between px-3 pt-2 pb-3\">\n        <p className=\"text-sm font-medium text-zinc-900 dark:text-zinc-100\">{title}</p>\n        <span className=\"rounded-full bg-white px-2 py-0.5 text-xs text-zinc-600 shadow-sm dark:bg-zinc-800 dark:text-zinc-300\">{plan}</span>\n      </div>\n      <ul className=\"space-y-1\">\n        {rows.map((r, i) => {\n          const pct = Math.min(100, Math.round((r.used / r.limit) * 100));\n          const s = status(pct);\n          return (\n            <li key={r.label} className=\"rounded-2xl bg-white p-4 shadow-sm dark:bg-zinc-950\">\n              <div className=\"flex items-center justify-between gap-3\">\n                <p className=\"text-sm text-zinc-700 dark:text-zinc-300\">{r.label}</p>\n                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${s.cls}`}>{s.text}</span>\n              </div>\n              <div\n                className=\"mt-3 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800\"\n                role=\"progressbar\"\n                aria-label={r.label}\n                aria-valuenow={pct}\n                aria-valuemin={0}\n                aria-valuemax={100}\n              >\n                <motion.div\n                  className={`h-full rounded-full ${s.bar}`}\n                  initial={{ width: 0 }}\n                  whileInView={{ width: `${pct}%` }}\n                  viewport={{ once: true }}\n                  transition={{ duration: 0.9, delay: i * 0.08, ease: [0.23, 1, 0.32, 1] }}\n                />\n              </div>\n              <p className=\"mt-2 text-xs text-zinc-500 tabular-nums\">\n                {fmt(r.used)}\n                {r.unit ? ` ${r.unit}` : \"\"} of {fmt(r.limit)}\n                {r.unit ? ` ${r.unit}` : \"\"} · {pct}%\n              </p>\n            </li>\n          );\n        })}\n      </ul>\n    </div>\n  );\n}\n"
+    }
+  ]
+}

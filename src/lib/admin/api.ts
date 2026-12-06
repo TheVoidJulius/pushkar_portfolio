@@ -9,8 +9,8 @@ import { MEDIA_BUCKET } from "../supabase/config";
  * or rejects each write (see supabase/migrations).
  */
 
-export type SingletonTable = "profiles" | "about_content" | "contact_details" | "assistant_settings" | "site_settings";
-export type CollectionTable = "projects" | "skill_categories" | "skills" | "experiences";
+export type SingletonTable = "profiles" | "about_content" | "contact_details" | "assistant_settings" | "site_settings" | "support_settings";
+export type CollectionTable = "projects" | "skill_categories" | "skills" | "experiences" | "testimonials" | "sponsors" | "shelf_items";
 
 const db = () => getSupabaseBrowserClient();
 

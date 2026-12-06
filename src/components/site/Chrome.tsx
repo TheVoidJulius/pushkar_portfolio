@@ -9,7 +9,8 @@ import { MusicButton } from "../music/MusicPlayer";
 import { NowOrb } from "./NowOrb";
 import { useAssistant } from "../momo/AssistantProvider";
 import { replayIntro } from "./introControl";
-import { toggleTheme, useTheme } from "./ThemeToggle";
+import { ThemePicker, toggleTheme, useFollowSystemTheme, useTheme } from "./ThemeToggle";
+import { openCommandPalette } from "./CommandPalette";
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
@@ -18,6 +19,7 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
   const a = useAssistant();
   const theme = useTheme();
   const [menu, setMenu] = useState(false);
+  useFollowSystemTheme();
 
   useEffect(() => {
     lockScroll(menu);
@@ -116,6 +118,29 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
                   </button>
                 </motion.li>
               ))}
+              <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22, duration: 0.35, ease }} className="mt-4 flex flex-col gap-1 border-t border-line pt-4">
+                {[
+                  { href: "/components", label: "Components" },
+                  { href: "/testimonials", label: "Testimonials" },
+                  { href: "/sponsor", label: "Sponsor" },
+                ].map((l) => (
+                  <a key={l.href} href={l.href} className="rounded-2xl px-2 py-2 text-[15px] text-ink-2 transition hover:bg-surface hover:text-ink">
+                    {l.label}
+                  </a>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenu(false);
+                    openCommandPalette();
+                  }}
+                  className="flex items-center justify-between rounded-2xl px-2 py-2 text-left text-[15px] text-ink-2 transition hover:bg-surface hover:text-ink"
+                >
+                  Search everything
+                  <kbd className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-ink-3">Ctrl K</kbd>
+                </button>
+                <ThemePicker className="mt-3 px-2" />
+              </motion.li>
               {showAssistant && (
                 <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.35, ease }} className="mt-4">
                   <button

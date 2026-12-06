@@ -120,6 +120,52 @@ export const SiteSchema = z.object({
   show_assistant: z.boolean(),
 });
 
+export const TestimonialSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Who said it?").max(120),
+  role: z.string().trim().max(160),
+  quote: z.string().trim().min(1, "Add the quote").max(1200),
+  avatar_url: z.string().nullable(),
+  source_url: optionalUrl,
+  source: z.string().trim().max(40),
+  featured: z.boolean(),
+  published: z.boolean(),
+  sort_order: z.number().int(),
+});
+
+export const SponsorSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Name is required").max(120),
+  url: optionalUrl,
+  logo_url: z.string().nullable(),
+  note: z.string().trim().max(300),
+  contact: z.string().trim().max(200),
+  published: z.boolean(),
+  sort_order: z.number().int(),
+});
+
+export const ShelfItemSchema = z.object({
+  id: z.string().optional(),
+  kind: z.enum(["book", "bookmark", "certificate"]),
+  title: z.string().trim().min(1, "Give it a title").max(160),
+  subtitle: z.string().trim().max(160),
+  url: optionalUrl,
+  image_url: z.string().nullable(),
+  year: z.string().trim().max(12),
+  published: z.boolean(),
+  sort_order: z.number().int(),
+});
+
+export const SupportSchema = z.object({
+  enabled: z.boolean(),
+  headline: z.string().trim().min(1, "Required").max(120),
+  blurb: z.string().trim().max(800),
+  price_label: z.string().trim().max(40),
+  checkout_url: optionalUrl,
+  coffee_url: optionalUrl,
+  claim_enabled: z.boolean(),
+});
+
 /** Flattens zod errors into { "field.path": "message" }. */
 export function fieldErrors(err: z.ZodError) {
   const out: Record<string, string> = {};

@@ -15,3 +15,28 @@ export const ContactSchema = z.object({
 });
 
 export type ContactInput = z.input<typeof ContactSchema>;
+
+const optionalLink = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((v) => v === "" || /^https:\/\/\S+\.\S+/.test(v), "Use a full link starting with https://")
+  .optional()
+  .default("");
+
+/** Shared by the sponsor claim form (client) and /api/sponsor/claim (server). */
+export const SponsorClaimSchema = z.object({
+  name: z.string().trim().min(1, "What name should go up?").max(120, "Keep it under 120 characters."),
+  url: optionalLink,
+  logo_url: optionalLink,
+  note: z.string().trim().max(300, "Keep the note under 300 characters.").optional().default(""),
+  contact: z
+    .string()
+    .trim()
+    .min(3, "Add the email or payment ID you paid with, so I can match it.")
+    .max(200),
+  // Honeypot — real people leave this empty
+  website: z.string().max(0).optional().default(""),
+});
+
+export type SponsorClaimInput = z.input<typeof SponsorClaimSchema>;

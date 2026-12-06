@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/build-registry.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -11,7 +12,8 @@
     "db:seed:generate": "node scripts/generate-seed.mjs",
     "placeholders": "node scripts/generate-placeholders.mjs",
     "voice:bake": "tsx --env-file=.env.local scripts/bake-voice.mts",
-    "check:security": "node --env-file=.env.local scripts/rls-check.mjs"
+    "check:security": "node --env-file=.env.local scripts/rls-check.mjs",
+    "registry:build": "node scripts/build-registry.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.10.0",
