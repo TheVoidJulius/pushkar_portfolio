@@ -2,17 +2,21 @@
 /* eslint-disable @next/next/no-img-element -- covers and logos come from storage at any size */
 
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Award, BadgeCheck, BookOpen, Bookmark, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, BadgeCheck, ChevronDown } from "lucide-react";
+import { useState, type ComponentType } from "react";
+import type { IconType } from "react-icons";
+import { FaAws, FaDev, FaGithub, FaGoogle, FaLinkedin, FaMedium, FaMicrosoft, FaXTwitter, FaYoutube } from "react-icons/fa6";
+import { SiArxiv, SiCoursera, SiEa, SiMeta } from "react-icons/si";
+import type { NamedStickerProps } from "trazo-stickers";
 import type { ShelfItem, ShelfKind } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
-import { SocialIcon } from "../icons";
+import { STICKERS } from "../Stickers";
 import { Bookshelf } from "./Bookshelf";
 
-const TABS: { kind: ShelfKind; label: string; icon: typeof BookOpen }[] = [
-  { kind: "certificate", label: "Certificates", icon: Award },
-  { kind: "book", label: "Books", icon: BookOpen },
-  { kind: "bookmark", label: "Bookmarks", icon: Bookmark },
+const TABS: { kind: ShelfKind; label: string; icon: ComponentType<NamedStickerProps> }[] = [
+  { kind: "certificate", label: "Certificates", icon: STICKERS.Trophy },
+  { kind: "book", label: "Books", icon: STICKERS.BookStack },
+  { kind: "bookmark", label: "Bookmarks", icon: STICKERS.TinyPaperclip },
 ];
 
 /** Hue from a string, so every item without artwork still gets its own colour. */
@@ -35,6 +39,17 @@ function palette(key: string): [string, string] {
   const h = hue(key);
   return [`hsl(${h} 70% 55%)`, `hsl(${(h + 50) % 360} 75% 45%)`];
 }
+
+/** Real logos for issuers we recognise. */
+const ISSUER_LOGOS: [RegExp, IconType][] = [
+  [/microsoft|azure/i, FaMicrosoft],
+  [/electronic arts|\bea\b/i, SiEa],
+  [/coursera/i, SiCoursera],
+  [/google/i, FaGoogle],
+  [/aws|amazon/i, FaAws],
+  [/meta|facebook/i, SiMeta],
+];
+const issuerLogo = (name: string) => ISSUER_LOGOS.find(([re]) => re.test(name))?.[1];
 
 /** "Electronic Arts (EA)" -> "EA", "Microsoft" -> "M". */
 function monogram(name: string) {
@@ -69,13 +84,13 @@ const Sheen = () => (
   />
 );
 
-function Badge({ text, from, to, image }: { text: string; from: string; to: string; image?: string | null }) {
+function Badge({ text, from, to, image, logo: Logo }: { text: string; from: string; to: string; image?: string | null; logo?: IconType }) {
   return (
     <span
       className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-[14px] text-[15px] font-semibold tracking-tight text-white shadow-[0_8px_20px_-8px_var(--badge)]"
       style={{ background: `linear-gradient(140deg, ${from}, ${to})`, ["--badge" as string]: from }}
     >
-      {image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : text}
+      {image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : Logo ? <Logo className="size-[22px]" aria-hidden /> : text}
       <span aria-hidden className="absolute inset-0 rounded-[14px] ring-1 ring-white/25 ring-inset" />
     </span>
   );
@@ -97,7 +112,7 @@ function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number
         style={{ background: `radial-gradient(circle, ${from}, ${to})` }}
       />
       <span className="relative flex items-start justify-between gap-3">
-        <Badge text={monogram(issuer)} from={from} to={to} image={item.image_url} />
+        <Badge text={monogram(issuer)} from={from} to={to} image={item.image_url} logo={issuerLogo(issuer)} />
         <span className="flex items-center gap-1.5">
           {index === 0 && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent-text">Latest</span>}
           {item.year && <span className="rounded-full bg-bg/70 px-2.5 py-0.5 text-[12px] text-ink-3 tabular-nums ring-1 ring-line">{item.year}</span>}
@@ -123,11 +138,14 @@ function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number
 }
 
 /** Sites with a recognisable mark get it; anything else gets a lettered badge. */
-const SITES: [RegExp, string, string, string][] = [
-  [/(^|\.)(x|twitter)\.com$/, "x", "#1d1d1f", "#3a3a3c"],
-  [/(^|\.)(youtube\.com|youtu\.be)$/, "youtube", "#ff2d2d", "#c4001a"],
-  [/(^|\.)github\.com$/, "github", "#24292f", "#57606a"],
-  [/(^|\.)linkedin\.com$/, "linkedin", "#0a66c2", "#004182"],
+const SITES: [RegExp, IconType, string, string][] = [
+  [/(^|\.)(x|twitter)\.com$/, FaXTwitter, "#1d1d1f", "#3a3a3c"],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, FaYoutube, "#ff2d2d", "#c4001a"],
+  [/(^|\.)github\.com$/, FaGithub, "#24292f", "#57606a"],
+  [/(^|\.)linkedin\.com$/, FaLinkedin, "#0a66c2", "#004182"],
+  [/(^|\.)arxiv\.org$/, SiArxiv, "#b31b1b", "#7a1010"],
+  [/(^|\.)medium\.com$/, FaMedium, "#1d1d1f", "#3a3a3c"],
+  [/(^|\.)dev\.to$/, FaDev, "#1d1d1f", "#3a3a3c"],
 ];
 
 function BookmarkCard({ item }: { item: ShelfItem }) {
@@ -142,7 +160,10 @@ function BookmarkCard({ item }: { item: ShelfItem }) {
     >
       {site && !item.image_url ? (
         <span className="relative grid size-12 shrink-0 place-items-center rounded-[14px] text-white" style={{ background: `linear-gradient(140deg, ${from}, ${to})` }}>
-          <SocialIcon platform={site[1]} className="size-5" />
+          {(() => {
+            const Mark = site[1];
+            return <Mark className="size-5" aria-hidden />;
+          })()}
           <span aria-hidden className="absolute inset-0 rounded-[14px] ring-1 ring-white/20 ring-inset" />
         </span>
       ) : (
@@ -174,7 +195,7 @@ function Empty({ kind }: { kind: ShelfKind }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-3 rounded-[24px] border border-dashed border-line-strong px-6 py-12 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-surface text-ink-3">
-        <Icon className="size-5" />
+        <Icon size={30} />
       </span>
       <p className="text-[16px] font-medium">{title}</p>
       <p className="text-[14.5px] text-ink-3">{text}</p>
@@ -220,7 +241,9 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
               className="relative flex items-center gap-2 rounded-full px-3 py-2 text-[14px] transition sm:px-4"
             >
               {kind === t.kind && <motion.span layoutId="shelf-tab" className="absolute inset-0 rounded-full bg-bg shadow-[var(--shadow-sm)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-              <t.icon className={`relative hidden size-4 sm:block ${kind === t.kind ? "text-ink" : "text-ink-3"}`} />
+              <span className={`relative hidden transition sm:block ${kind === t.kind ? "" : "opacity-60 grayscale-[40%]"}`}>
+                <t.icon size={20} />
+              </span>
               <span className={`relative ${kind === t.kind ? "text-ink" : "text-ink-3"}`}>{t.label}</span>
               <span className="relative text-[12px] text-ink-3 tabular-nums">{count(t.kind)}</span>
             </button>

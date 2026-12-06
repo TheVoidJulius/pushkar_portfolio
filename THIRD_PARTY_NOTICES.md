@@ -8,6 +8,7 @@ Used in:
 
 - `src/components/site/extras/Bookshelf.tsx` and `Bookshelf.css`: adapted from `components/ui/bookshelf.tsx`
 - `src/components/site/SectionRail.tsx`: adapted from `components/section-rail.tsx`
+- `src/components/site/Stickers.tsx`: the hand-drawn stickers come from the `trazo-stickers` npm package by the same author (MIT); only its original artwork is used
 - `public/images/books/`: book cover and spine images from that repository's `public/images/books` (the cover artwork belongs to each book's publisher)
 
 ```
@@ -33,3 +34,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## react-icons
+
+Source: https://github.com/react-icons/react-icons (MIT). Brand marks come from Font Awesome (icons CC BY 4.0) and Simple Icons (CC0); each brand belongs to its owner.
