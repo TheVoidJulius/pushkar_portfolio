@@ -69,9 +69,10 @@ function Backdrop({ word }: { word: string }) {
         <motion.p
           key={word}
           className="arc-outline absolute inset-x-0 top-[13%] text-center font-display text-[clamp(4rem,15vw,13rem)] leading-none font-semibold tracking-tight whitespace-nowrap"
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40, filter: "blur(8px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -40, filter: "blur(8px)" }}
+          // opacity and movement only: a blur on type this size re-rasterizes the whole strip every frame
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: 40 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduce ? { opacity: 0 } : { opacity: 0, y: -40 }}
           transition={{ duration: 0.7, ease }}
         >
           {word}

@@ -31,7 +31,7 @@ export function PublicSite({ content, origin, previewBanner }: { content: Portfo
   const show = content.site.show_assistant;
   // Sections 1-5 are fixed; the optional ones number themselves in order
   let next = 6;
-  const nTestimonials = content.testimonials.length ? next++ : 0;
+  const nTestimonials = next++; // placeholders show until real ones are published
   const nShelf = content.shelf.length ? next++ : 0;
   const nComponents = next++;
   const nSponsor = next;

@@ -148,6 +148,8 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   const ghostA = useTransform(() => rotate.get() + lag.get());
   const ghostB = useTransform(() => rotate.get() - lag.get() * 0.6);
   const ghostOpacity = useTransform(warp, [0, 1], [0, 0.9]);
+  // At rest the two full-size ghost layers are skipped entirely (they are huge, blended layers)
+  const ghostVisibility = useTransform(ghostOpacity, (o) => (o < 0.02 ? "hidden" : "visible"));
   const rimOpacity = useTransform(warp, [0, 1], [0, 1]);
   const flareOpacity = useTransform(warp, [0, 0.15, 1], [0, 0.25, 1]);
   const flareScale = useTransform(warp, [0, 1], [0.75, 1.15]);
@@ -193,7 +195,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
               <motion.svg
                 viewBox="0 0 1000 1000"
                 className="dial-ghost dial-ghost-cyan absolute inset-0 h-full w-full will-change-transform"
-                style={{ rotate: ghostA, opacity: ghostOpacity }}
+                style={{ rotate: ghostA, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
                 <DialFace items={items} active={active} />
@@ -201,7 +203,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
               <motion.svg
                 viewBox="0 0 1000 1000"
                 className="dial-ghost dial-ghost-magenta absolute inset-0 h-full w-full will-change-transform"
-                style={{ rotate: ghostB, opacity: ghostOpacity }}
+                style={{ rotate: ghostB, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
                 <DialFace items={items} active={active} />
