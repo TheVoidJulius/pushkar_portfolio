@@ -1,50 +1,73 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Mikuro in neon: the site's cat as a premium app badge -->
+  <!-- Mikuro as an app badge: pearl shell, glowing ears and headphones -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#25212f"/>
-      <stop offset="1" stop-color="#0b0a0f"/>
+      <stop offset="0" stop-color="#1c1f3a"/>
+      <stop offset="1" stop-color="#090a14"/>
     </linearGradient>
-    <radialGradient id="aura" cx="0.5" cy="0.58" r="0.55">
-      <stop offset="0" stop-color="#e0527a" stop-opacity="0.24"/>
-      <stop offset="1" stop-color="#7c6cf2" stop-opacity="0"/>
+    <radialGradient id="aura" cx="0.5" cy="0.62" r="0.55">
+      <stop offset="0" stop-color="#4d63ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#4d63ff" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="neon" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#ffb3cb"/>
-      <stop offset="0.5" stop-color="#f0739a"/>
-      <stop offset="1" stop-color="#a99cff"/>
-    </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.32"/>
-      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#8fa2ff" stop-opacity="0.25"/>
     </linearGradient>
-    <radialGradient id="eye" cx="0.4" cy="0.32" r="0.75">
-      <stop offset="0" stop-color="#fff0c2"/>
-      <stop offset="0.45" stop-color="#ffc25c"/>
-      <stop offset="1" stop-color="#e5891b"/>
+    <radialGradient id="shell" cx="0.42" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#e6e8f7"/>
+      <stop offset="1" stop-color="#a9b0d8"/>
     </radialGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="1.5" result="b"/>
+    <radialGradient id="face" cx="0.45" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e4e7f7"/>
+    </radialGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3ccf"/>
+      <stop offset="1" stop-color="#8ea2ff"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a5078"/>
+      <stop offset="1" stop-color="#1b1f38"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.4" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
 
-  <!-- badge with a glassy rim -->
+  <!-- badge -->
   <rect x="1" y="1" width="62" height="62" rx="16" fill="url(#bg)"/>
   <rect x="1" y="1" width="62" height="62" rx="16" fill="url(#aura)"/>
   <rect x="1.75" y="1.75" width="60.5" height="60.5" rx="15.25" fill="none" stroke="url(#rim)" stroke-width="1.5"/>
 
-  <!-- neon outline -->
-  <path d="M14 30 L17 12.5 L27 19.5 Q32 18 37 19.5 L47 12.5 L50 30 Q53.5 38.5 49 45.5 Q43 53.5 32 53.5 Q21 53.5 15 45.5 Q10.5 38.5 14 30 Z"
-        fill="#ffffff" fill-opacity="0.04" stroke="url(#neon)" stroke-width="3.8" stroke-linejoin="round" filter="url(#glow)"/>
+  <!-- ears -->
+  <path d="M14.5 30 Q13.5 18 16.5 11.5 Q17.6 9.6 19.4 10.8 Q25.5 15 29 20.5 Z" fill="url(#shell)"/>
+  <path d="M49.5 30 Q50.5 18 47.5 11.5 Q46.4 9.6 44.6 10.8 Q38.5 15 35 20.5 Z" fill="url(#shell)"/>
+  <path d="M17.5 24 Q17.2 18 18.6 14.6 Q22 17 24.6 20.6 Z" fill="url(#inner)" filter="url(#glow)"/>
+  <path d="M46.5 24 Q46.8 18 45.4 14.6 Q42 17 39.4 20.6 Z" fill="url(#inner)" filter="url(#glow)"/>
+
+  <!-- body -->
+  <ellipse cx="32" cy="36" rx="21" ry="17" fill="url(#shell)"/>
+
+  <!-- headphones -->
+  <circle cx="11" cy="37" r="7.2" fill="url(#cup)"/>
+  <circle cx="53" cy="37" r="7.2" fill="url(#cup)"/>
+  <circle cx="11" cy="37" r="5" fill="#080a16" stroke="#6f8cff" stroke-width="2" filter="url(#glow)"/>
+  <circle cx="53" cy="37" r="5" fill="#080a16" stroke="#6f8cff" stroke-width="2" filter="url(#glow)"/>
+  <path d="M11 33.6 L11.8 36.2 L14.4 37 L11.8 37.8 L11 40.4 L10.2 37.8 L7.6 37 L10.2 36.2 Z" fill="#c9d4ff"/>
+  <path d="M53 33.6 L53.8 36.2 L56.4 37 L53.8 37.8 L53 40.4 L52.2 37.8 L49.6 37 L52.2 36.2 Z" fill="#c9d4ff"/>
+
+  <!-- face plate with a chrome rim -->
+  <ellipse cx="32" cy="37" rx="15.6" ry="12" fill="url(#face)" stroke="#8d94bf" stroke-width="1.6"/>
 
   <!-- eyes -->
-  <ellipse cx="25" cy="35.5" rx="3.6" ry="4.6" fill="url(#eye)" filter="url(#glow)"/>
-  <ellipse cx="39" cy="35.5" rx="3.6" ry="4.6" fill="url(#eye)" filter="url(#glow)"/>
-  <circle cx="23.9" cy="33.8" r="1.15" fill="#fff"/>
-  <circle cx="37.9" cy="33.8" r="1.15" fill="#fff"/>
+  <ellipse cx="26.2" cy="36.4" rx="2.9" ry="3.5" fill="#0c0e1c"/>
+  <ellipse cx="37.8" cy="36.4" rx="2.9" ry="3.5" fill="#0c0e1c"/>
+  <circle cx="25.3" cy="35.1" r="1.25" fill="#fff"/>
+  <circle cx="36.9" cy="35.1" r="1.25" fill="#fff"/>
 
   <!-- mouth -->
-  <path d="M28.6 43.2 Q30.3 45.4 32 43.4 Q33.7 45.4 35.4 43.2" fill="none" stroke="#ffb3cb" stroke-width="2" stroke-linecap="round"/>
+  <path d="M29.8 41.4 Q30.9 43.1 32 41.6 Q33.1 43.1 34.2 41.4" fill="none" stroke="#161827" stroke-width="1.2" stroke-linecap="round"/>
 </svg>
