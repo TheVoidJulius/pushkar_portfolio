@@ -42,6 +42,7 @@ SOFTWARE.
 ## ArcGallery
 
 `src/components/site/arc/ArcGallery.tsx` started from an arc gallery WebGL component that the site owner supplied; it was reworked for this site (scroll-pinned progress instead of a wheel hijack, theme colours, focus rim, shared frame clock).
+
 ## Nimbus UI · Liquid Navbar ("Waterline")
 
 By guglielmogiannattasio.it, supplied by the site owner. `src/components/site/nav/LiquidNavbar.tsx` and `LiquidNavbar.css` are adapted from it: the water shader, drop physics and icon scenes are its work; the site colours, both themes, the shared frame clock with idle sleep, section links and the controls inside the pill are ours.
