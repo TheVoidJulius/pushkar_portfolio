@@ -78,10 +78,12 @@ export async function GET(req: Request) {
   const day = today();
   if (DEV && new URL(req.url).searchParams.get("geo") === "demo") {
     const cities = DEV_CITIES.map((c, i) => ({ ...c, visits: 1 + ((i * 7) % 5) }));
-    return json({ configured: true, day, count: cities.length, cities });
+    return json({ configured: true, day, count: cities.length, cities, total: 1284 });
   }
-  if (!isSupabaseConfigured) return json({ configured: false, day, count: 0, cities: [] });
+  if (!isSupabaseConfigured) return json({ configured: false, day, count: 0, cities: [], total: null });
   try {
+    // All-time visits for the footer odometer; until the table exists the counter just hides
+    const totalRead = db().from("visit_total").select("total").eq("id", 1).maybeSingle();
     const { data, error } = await db()
       .from("visitor_cities")
       .select("city, country, lat, lon, visits")
@@ -90,10 +92,12 @@ export async function GET(req: Request) {
       .limit(300);
     if (error) throw error;
     const cities = (data ?? []).map(toCity).filter((c): c is City => c !== null);
-    return json({ configured: true, day, count: cities.length, cities }, 60);
+    const t = await totalRead;
+    const total = !t.error && t.data ? Number(t.data.total) : null;
+    return json({ configured: true, day, count: cities.length, cities, total: Number.isFinite(total) ? total : null }, 60);
   } catch (err) {
     console.error("[visitors] read failed", err instanceof Error ? err.message : err);
-    return json({ configured: false, day, count: 0, cities: [] });
+    return json({ configured: false, day, count: 0, cities: [], total: null });
   }
 }
 

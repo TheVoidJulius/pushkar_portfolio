@@ -928,3 +928,74 @@ html[data-intro] body::before {
     animation: none;
   }
 }
+
+/* Campfire (footer) */
+.cf-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.cf-a {
+  animation: cf-flicker 0.9s ease-in-out infinite alternate;
+}
+.cf-b {
+  animation: cf-flicker 0.6s ease-in-out infinite alternate-reverse;
+}
+.cf-glow {
+  animation: cf-pulse 1.4s ease-in-out infinite alternate;
+}
+.cf-ember {
+  animation: cf-rise 1.8s ease-out infinite;
+}
+.cf-e2 {
+  animation-delay: 0.6s;
+}
+.cf-e3 {
+  animation-delay: 1.2s;
+}
+.cf-smoke {
+  animation: cf-smoke 3.2s ease-in-out infinite;
+}
+@keyframes cf-flicker {
+  0% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  50% {
+    transform: scale(0.94, 1.08) skewX(-3deg);
+  }
+  100% {
+    transform: scale(1.04, 0.95) skewX(3deg);
+  }
+}
+@keyframes cf-pulse {
+  to {
+    opacity: 0.7;
+  }
+}
+@keyframes cf-rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(3px, -14px);
+    opacity: 0;
+  }
+}
+@keyframes cf-smoke {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cf-a,
+  .cf-b,
+  .cf-glow,
+  .cf-ember,
+  .cf-smoke {
+    animation: none;
+  }
+}

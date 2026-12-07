@@ -855,8 +855,9 @@ export class MomoRenderer {
     const f = this.f;
     const ex = side * EYE_X + f.gx * 0.045;
     const ey = EYE_Y + f.gy * 0.035;
-    const rx = 0.136 * f.eyeScale;
-    const ry = 0.162 * f.eyeScale;
+    const es = Math.max(f.eyeScale, 0.05); // the spring can overshoot below zero
+    const rx = 0.136 * es;
+    const ry = 0.162 * es;
     const squeeze = clamp(f.squeeze, 0, 1);
     const openA = smooth(0.14, 0.32, o) * (1 - squeeze);
     const closedA = (1 - smooth(0.1, 0.3, o)) * (1 - squeeze);
@@ -1175,7 +1176,8 @@ export class MomoRenderer {
     const loop = (now: number) => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(loop);
-      const elapsed = (now - this.last) / 1000;
+      // rAF stamps the frame start, which can come before start()'s performance.now()
+      const elapsed = Math.max(0, (now - this.last) / 1000);
       this.last = now;
       this.sinceRender += elapsed;
       // Small and calm in the corner? 30 fps is indistinguishable and halves GPU use

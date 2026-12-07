@@ -8,6 +8,7 @@ import { ContactSchema } from "@/lib/validation";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp } from "./Chrome";
 import { SnowHouse } from "./footer/SnowHouse";
+import { Scribble } from "./Scribble";
 import { SocialIcon } from "./icons";
 import { VisitorMap } from "./social/visitors/VisitorMap";
 
@@ -44,7 +45,9 @@ export function Contact({
         <div>
           {showAssistant && <MomoLine id="contact" size={108} className="-ml-2 mb-10" />}
           <FadeUp>
-            <h2 id="contact-title">Let&apos;s build something together.</h2>
+            <h2 id="contact-title">
+              Let&apos;s build something <Scribble variant="double">together.</Scribble>
+            </h2>
             {contact.availability_note && <p className="mt-3 text-ink-3">{contact.availability_note}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-5">
               {contact.form_enabled ? (
