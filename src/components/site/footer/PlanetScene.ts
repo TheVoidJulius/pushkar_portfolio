@@ -10,6 +10,11 @@ import { MAX_SATELLITES, SAT_COLORS, type Satellite } from "./satellites";
  * glow, a moon on a tilted orbit and the satellites visitors launch.
  * Everything is procedural: no model or texture files to download.
  *
+ * The scene is drawn small and shown as pixel art: each frame goes to a
+ * low-resolution target, then a 4x4 ordered dither snaps every pixel to a
+ * short palette, and the clock ticks in steps like a flipbook. After the
+ * dithered footer Earth in Aditya Ojha's portfolio (MIT).
+ *
  * It draws on the page's shared frame clock only while started (the footer
  * starts it when it scrolls into view), and under reduced motion it holds
  * still and only redraws when something changes.
@@ -168,7 +173,7 @@ async function paintEarth(w: number, h: number) {
         c.lerp(PAL.shallow, smooth(0.38, 0.5, f) * 0.85);
         const ice = smooth(76, 82, alat + (n - 0.5) * 14);
         c.lerp(PAL.ice, ice);
-        rr = ice > 0.5 ? 0.8 : 0.55;
+        rr = ice > 0.5 ? 0.85 : 0.78;
       }
       const o = ((h - 1 - y) * w + x) * 4; // bottom row first: the sphere's v runs south to north
       color[o] = c.r * 255;
@@ -192,8 +197,8 @@ async function paintClouds(w: number, h: number) {
     const lat = Math.abs(90 - v * 180);
     const belt = 0.9 - 0.25 * smooth(8, 22, lat) + 0.2 * smooth(35, 55, lat) - 0.4 * smooth(70, 88, lat);
     for (let x = 0; x < w; x++) {
-      const n = fbm(x / w, v, 5, 5);
-      const a = smooth(0.5, 0.74, n * belt + 0.08);
+      const n = fbm(x / w, v, 14, 4);
+      const a = smooth(0.66, 0.7, n * belt + 0.1); // crisp edges: pixel clouds, not haze
       const o = ((h - 1 - y) * w + x) * 4;
       px[o] = px[o + 1] = px[o + 2] = 255;
       px[o + 3] = a * 235;
@@ -356,6 +361,68 @@ function craftGeometries() {
   });
 }
 
+/** The flipbook palette, in sRGB (space stays transparent). */
+const PIXEL_PALETTE = [
+  "#0b1d3f", "#133667", "#2370be", "#56a7e6", "#a9dcf9", "#f6fbff",
+  "#7f9bbd", "#c8dcee",
+  "#173d2a", "#2f7444", "#5fae5a", "#a8dc8c", "#e2c486", "#a47a3c",
+  "#4a4743", "#8c8780", "#cfcac0",
+  "#e0a63c", "#3a5bd0",
+  ...SAT_COLORS.map((c) => c.hex),
+];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+function pixelPass(target: THREE.WebGLRenderTarget) {
+  const pal = PIXEL_PALETTE.map((h) => {
+    const n = parseInt(h.slice(1), 16);
+    return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  });
+  const mat = new THREE.ShaderMaterial({
+    defines: { PAL_N: pal.length },
+    uniforms: { tMap: { value: target.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uPal: { value: pal }, uBayer: { value: BAYER }, uSpread: { value: 0.12 } },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tMap;
+      uniform vec2 uRes;
+      uniform vec3 uPal[PAL_N];
+      uniform float uBayer[16];
+      uniform float uSpread;
+      varying vec2 vUv;
+      void main() {
+        vec4 t = texture2D(tMap, vUv);
+        vec2 px = floor(vUv * uRes);
+        float th = (uBayer[int(mod(px.y, 4.0)) * 4 + int(mod(px.x, 4.0))] + 0.5) / 16.0;
+        // soft edges (the glow, the limb) become a scatter of pixels
+        if (t.a < th * 0.9 + 0.04) discard;
+        vec3 c = t.rgb / max(t.a, 1e-4);
+        #ifdef TONE_MAPPING
+        c = toneMapping(c);
+        #endif
+        c = linearToOutputTexel(vec4(c, 1.0)).rgb + (th - 0.5) * uSpread;
+        vec3 best = uPal[0];
+        float bd = 1e9;
+        for (int i = 0; i < PAL_N; i++) {
+          vec3 d = (uPal[i] - c) * vec3(0.75, 1.0, 0.6);
+          float dd = dot(d, d);
+          if (dd < bd) { bd = dd; best = uPal[i]; }
+        }
+        gl_FragColor = vec4(best, 1.0);
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+  return { scene, cam: new THREE.Camera(), mat };
+}
+
+/** Screen pixels per art pixel. */
+const PIX = 3;
+/** The flipbook frame time while nothing is being dragged. */
+const STEP = 1 / 12;
+
 type Live = Satellite & { born: number; r: number; w: number; q: THREE.Quaternion };
 
 export class PlanetScene {
@@ -387,8 +454,11 @@ export class PlanetScene {
   private reduced: boolean;
   private warmed = false;
   private disposed = false;
+  private target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
+  private post = pixelPass(this.target);
+  private acc = 0;
   // drag to spin
-  private yaw = 0.4;
+  private yaw = -2.25; // opens over India
   private pitch = 0.18;
   private yawVel = 0;
   private drag: { id: number; x: number; y: number } | null = null;
@@ -396,17 +466,22 @@ export class PlanetScene {
 
   constructor(opts: Opts) {
     this.reduced = opts.reduced;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.mobile ? 1.5 : 1.75));
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.55; // bright, so the palette has light to work with
     this.canvas = this.renderer.domElement;
+    this.canvas.style.imageRendering = "pixelated";
+    for (const tex of [this.target.texture]) {
+      tex.minFilter = tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+    }
 
     this.camera.position.set(0, 0.55, 10);
     this.camera.lookAt(0, 0, 0);
-    this.sun.position.set(-5, 2.4, 4.2);
+    this.sun.position.set(-3.2, 2.2, 6.5); // mostly front-lit, with a thin night side on the right
     this.scene.add(this.sun, this.hemi, this.world);
 
     const placeholder = new THREE.MeshStandardMaterial({ color: PAL.sea, roughness: 0.6 });
@@ -449,7 +524,7 @@ export class PlanetScene {
     const pts = Array.from({ length: 160 }, (_, i) => new THREE.Vector3(Math.cos((i / 160) * TAU), 0, -Math.sin((i / 160) * TAU)));
     this.ring = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: "#ff5c8a", transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }),
+      new THREE.LineBasicMaterial({ color: "#ff5c8a", transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }), // dithers to a dotted line
     );
     this.ring.visible = false;
     this.world.add(this.ring);
@@ -464,7 +539,7 @@ export class PlanetScene {
     }
     const sg = new THREE.BufferGeometry();
     sg.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.5, sizeAttenuation: false, transparent: true, depthWrite: false, color: "#ffffff" }));
+    this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, transparent: true, depthWrite: false, color: "#ffffff" }));
     this.scene.add(this.stars);
 
     this.setTheme(opts.dark);
@@ -473,18 +548,19 @@ export class PlanetScene {
 
   /** Paints the textures (in small slices, so the page stays responsive) and compiles the shaders. */
   async warm(mobile: boolean) {
-    const [w, h] = mobile ? [1024, 512] : [2048, 1024];
+    // the art is shown at a few hundred pixels across: a small map is plenty
+    const [w, h] = mobile ? [768, 384] : [1024, 512];
     const earth = await paintEarth(w, h);
     const clouds = await paintClouds(w / 2, h / 2);
     if (this.disposed) return;
     this.earth.material.dispose();
     this.earth.material = new THREE.MeshStandardMaterial({ map: earth.color, roughnessMap: earth.rough, roughness: 1, metalness: 0 });
-    Object.assign(this.clouds.material, { map: clouds, opacity: 0.92 });
+    Object.assign(this.clouds.material, { map: clouds, opacity: 1, alphaTest: 0.5 });
     this.clouds.material.needsUpdate = true;
     this.moon.material.map = paintMoon(512, 256);
     this.moon.material.needsUpdate = true;
     try {
-      await this.renderer.compileAsync(this.scene, this.camera);
+      await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.renderer.compileAsync(this.post.scene, this.post.cam)]);
     } catch {
       /* compiles on first draw instead */
     }
@@ -496,6 +572,10 @@ export class PlanetScene {
   setSize(w: number, h: number) {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    const tw = Math.max(1, Math.ceil(w / PIX));
+    const th = Math.max(1, Math.ceil(h / PIX));
+    this.target.setSize(tw, th);
+    this.post.mat.uniforms.uRes.value.set(tw, th);
     this.camera.aspect = w / h;
     // fit the moon's orbit: across on phones, up and down on wide screens
     const half = Math.tan((this.camera.fov * Math.PI) / 360);
@@ -510,8 +590,9 @@ export class PlanetScene {
   }
 
   setTheme(dark: boolean) {
-    this.hemi.intensity = dark ? 0.16 : 0.62;
+    this.hemi.intensity = dark ? 0.22 : 1.05;
     this.hemi.color.set(dark ? "#9fb7ff" : "#d9e8ff");
+    this.hemi.groundColor.set(dark ? "#20242c" : "#8aa0c0");
     this.sun.intensity = dark ? 3.2 : 2.7;
     this.halo.material.uniforms.uColor.value.set(dark ? "#4f8dff" : "#79b8ff");
     this.halo.material.uniforms.uStrength.value = dark ? 1.15 : 0.85;
@@ -574,18 +655,23 @@ export class PlanetScene {
     const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const still = this.reduced;
-    if (!still) this.t += dt;
+    // a flipbook: the world moves in steps (smoothly only while you drag it)
+    this.acc += dt;
+    if (!this.drag && this.acc < STEP) return;
+    const step = this.drag ? this.acc : STEP * Math.floor(this.acc / STEP);
+    this.acc -= step;
+    if (!still) this.t += step;
     const launching = this.sats.some((s) => this.t - s.born < 2.4);
 
     // drag inertia, then a slow drift back to the resting tilt
     if (!this.drag) {
       if (Math.abs(this.yawVel) > 1e-4) {
-        this.yaw += this.yawVel * dt;
-        this.yawVel *= Math.pow(0.04, dt);
+        this.yaw += this.yawVel * step;
+        this.yawVel *= Math.pow(0.04, step);
         this.dirty = true;
       }
       if (!still) {
-        const p = this.pitch + (0.18 - this.pitch) * (1 - Math.pow(0.3, dt));
+        const p = this.pitch + (0.18 - this.pitch) * (1 - Math.pow(0.3, step));
         if (Math.abs(p - this.pitch) > 1e-5) this.dirty = true;
         this.pitch = p;
       }
@@ -608,7 +694,11 @@ export class PlanetScene {
     this.haze.material.uniforms.uSun.value.copy(this.sun.position).normalize();
 
     this.placeSatellites(t);
+    this.renderer.setRenderTarget(this.target);
+    this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.post.scene, this.post.cam);
     this.dirty = false;
   }
 
@@ -703,6 +793,9 @@ export class PlanetScene {
         mat.dispose();
       }
     });
+    this.post.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.post.mat.dispose();
+    this.target.dispose();
     this.renderer.dispose();
   }
 }
