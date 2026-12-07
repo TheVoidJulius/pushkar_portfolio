@@ -148,7 +148,7 @@ const surfZ = (x: number, y: number) => SZ * Math.sqrt(Math.max(0, 1 - (x / SX) 
 const FA = 0.86; // half width
 const FB = 0.66; // half height
 const FY = -0.05; // centre height
-const FACE_PX = 512;
+const FACE_PX = 1024;
 // Feature layout on the face, in world units from the plate's centre
 const EYE_X = 0.33;
 const EYE_Y = 0.03;
@@ -306,13 +306,16 @@ export class MomoRenderer {
   private rim = { value: new THREE.Color("#3b55ff") };
   private earL!: THREE.Group;
   private earR!: THREE.Group;
-  private earGlow!: THREE.MeshStandardMaterial;
+  private earGlow!: THREE.MeshPhysicalMaterial;
   private phones: { group: THREE.Group; ring: THREE.Mesh; star: THREE.Mesh }[] = [];
   private ringMat!: THREE.MeshBasicMaterial;
   private starMat!: THREE.MeshBasicMaterial;
+  private haloMat!: THREE.MeshBasicMaterial;
+  private backGlow!: THREE.Sprite;
   private orbit!: THREE.Mesh;
   private orbitGroup!: THREE.Group;
-  private orbitMat!: THREE.MeshBasicMaterial;
+  private orbitMat!: THREE.ShaderMaterial;
+  private orbitU = { uColor: { value: new THREE.Color("#6f86ff") }, uOpacity: { value: 0.9 } };
   private orbitSpark!: THREE.Sprite;
   private pool!: THREE.Sprite;
   private fx: { kind: Fx; sprite: THREE.Sprite; mat: THREE.SpriteMaterial; phase: number; amt: number; pop: Spring }[] = [];
@@ -478,18 +481,22 @@ export class MomoRenderer {
     this.shell = new THREE.MeshPhysicalMaterial({
       color: new THREE.Color("#f4f5fd"),
       metalness: 0.08,
-      roughness: 0.24,
+      roughness: 0.2,
       clearcoat: 1,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.035,
+      iridescence: 0.18,
+      iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [280, 560],
       sheen: 0.5,
       sheenColor: new THREE.Color("#9fb0ff"),
       sheenRoughness: 0.4,
       envMapIntensity: 1.15,
     });
     addRim(this.shell, this.rim);
-    const bezelMat = new THREE.MeshPhysicalMaterial({ color: "#9aa0c2", metalness: 1, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.4 });
-    const cupMat = new THREE.MeshPhysicalMaterial({ color: "#3a3f5e", metalness: 0.85, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 });
-    const capMat = new THREE.MeshPhysicalMaterial({ color: "#090b16", metalness: 0.2, roughness: 0.08, clearcoat: 1, envMapIntensity: 1.6 });
+    const bezelMat = new THREE.MeshPhysicalMaterial({ color: "#c3c8e4", metalness: 1, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 });
+    const grooveMat = new THREE.MeshPhysicalMaterial({ color: "#1b2040", metalness: 0.6, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 });
+    const cupMat = new THREE.MeshPhysicalMaterial({ color: "#4a5078", metalness: 1, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 });
+    const capMat = new THREE.MeshPhysicalMaterial({ color: "#070914", metalness: 0.3, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 });
 
     // Body: a soft mochi, wider than tall, a little flatter underneath
     const bodyGeo = new THREE.SphereGeometry(1, 96, 72);
@@ -508,7 +515,7 @@ export class MomoRenderer {
     this.faceCtx = this.faceCanvas.getContext("2d")!;
     this.faceTex = new THREE.CanvasTexture(this.faceCanvas);
     this.faceTex.colorSpace = THREE.SRGBColorSpace;
-    this.faceTex.anisotropy = 4;
+    this.faceTex.anisotropy = 8;
     this.glowCanvas = document.createElement("canvas");
     this.glowCanvas.width = this.glowCanvas.height = FACE_PX / 2;
     this.glowCtx = this.glowCanvas.getContext("2d")!;
@@ -538,41 +545,66 @@ export class MomoRenderer {
     });
     this.head.add(new THREE.Mesh(faceGeo, faceMat));
 
-    // Chrome bezel around the face
-    const rimPts: THREE.Vector3[] = [];
-    for (let i = 0; i < 128; i++) {
-      const a = (i / 128) * Math.PI * 2;
-      const x = Math.cos(a) * FA;
-      const y = Math.sin(a) * FB + FY;
-      rimPts.push(new THREE.Vector3(x, y, surfZ(x, y) + 0.012));
-    }
-    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 256, 0.058, 16, true), bezelMat));
+    // Bezel around the face: a polished silver lip with a dark groove inside it
+    const loop = (scale: number, lift: number) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < 160; i++) {
+        const a = (i / 160) * Math.PI * 2;
+        const x = Math.cos(a) * FA * scale;
+        const y = Math.sin(a) * FB * scale + FY;
+        pts.push(new THREE.Vector3(x, y, surfZ(x, y) + lift));
+      }
+      return new THREE.CatmullRomCurve3(pts, true);
+    };
+    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(loop(1.035, 0.01), 320, 0.052, 20, true), bezelMat));
+    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(loop(0.985, 0.022), 320, 0.02, 12, true), grooveMat));
 
     // Ears: rounded triangles, a pearl shell around a glowing blue inner
-    const outerGeo = new THREE.ExtrudeGeometry(earShape(0.7, 0.68, 0.13), {
-      depth: 0.12,
+    const outerGeo = new THREE.ExtrudeGeometry(earShape(0.6, 0.6, 0.17), {
+      depth: 0.04,
       bevelEnabled: true,
-      bevelThickness: 0.05,
-      bevelSize: 0.05,
-      bevelSegments: 6,
-      curveSegments: 20,
+      bevelThickness: 0.1,
+      bevelSize: 0.09,
+      bevelSegments: 14,
+      curveSegments: 40,
     });
-    outerGeo.translate(0, 0, -0.06);
-    const innerGeo = new THREE.ExtrudeGeometry(earShape(0.42, 0.44, 0.08), {
-      depth: 0.02,
-      bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
-      bevelSegments: 3,
-      curveSegments: 16,
+    outerGeo.translate(0, 0, -0.02);
+    outerGeo.computeVertexNormals();
+    const IW = 0.42;
+    const IH = 0.44;
+    const innerGeo = new THREE.ShapeGeometry(earShape(IW, IH, 0.09), 40);
+    const earTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d")!;
+      const grad = g.createRadialGradient(64, 128, 4, 64, 110, 120);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.45, "#7f8fff");
+      grad.addColorStop(1, "#141a55");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.repeat.set(1 / IW, 1 / IH);
+      t.offset.set(0.5, 0);
+      return t;
+    })();
+    this.earGlow = new THREE.MeshPhysicalMaterial({
+      color: "#0a1150",
+      emissive: new THREE.Color("#3d5bff"),
+      emissiveMap: earTex,
+      emissiveIntensity: 1,
+      roughness: 0.12,
+      metalness: 0.2,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
     });
-    this.earGlow = new THREE.MeshStandardMaterial({ color: "#0c1670", emissive: new THREE.Color("#3d5bff"), emissiveIntensity: 1, roughness: 0.25, metalness: 0.3 });
     const makeEar = (side: 1 | -1) => {
       const g = new THREE.Group();
       g.position.set(side * 0.62, 0.55, -0.1);
       const outer = new THREE.Mesh(outerGeo, this.shell);
       const inner = new THREE.Mesh(innerGeo, this.earGlow);
-      inner.position.set(0, 0.07, 0.1);
+      inner.position.set(0, 0.075, 0.125);
       g.add(outer, inner);
       this.head.add(g);
       return g;
@@ -583,18 +615,39 @@ export class MomoRenderer {
     // Headphones: dark chrome cups with a glowing ring and a star on the cap
     const cupProfile = [
       [0, 0],
-      [0.3, 0],
-      [0.33, 0.02],
-      [0.345, 0.08],
-      [0.335, 0.15],
-      [0.31, 0.19],
-      [0.27, 0.2],
-      [0, 0.2],
+      [0.29, 0],
+      [0.32, 0.012],
+      [0.338, 0.05],
+      [0.342, 0.12],
+      [0.334, 0.168],
+      [0.312, 0.19],
+      [0.28, 0.198],
+      [0, 0.198],
     ].map(([x, y]) => new THREE.Vector2(x, y));
-    const cupGeo = new THREE.LatheGeometry(cupProfile, 64);
+    const cupGeo = new THREE.LatheGeometry(cupProfile, 96);
+    const lipGeo = new THREE.TorusGeometry(0.292, 0.02, 16, 96);
+    const haloGeo = new THREE.PlaneGeometry(1.05, 1.05);
+    const haloTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const g = c.getContext("2d")!;
+      const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(0.32, "rgba(255,255,255,0.08)");
+      grad.addColorStop(0.43, "rgba(255,255,255,0.95)");
+      grad.addColorStop(0.5, "rgba(255,255,255,0.35)");
+      grad.addColorStop(0.72, "rgba(255,255,255,0.06)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    this.haloMat = new THREE.MeshBasicMaterial({ map: haloTex, color: "#5b7cff", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     this.ringMat = new THREE.MeshBasicMaterial({ color: "#5b7cff", toneMapped: false });
     this.starMat = new THREE.MeshBasicMaterial({ color: "#b8c8ff", toneMapped: false });
-    const ringGeo = new THREE.TorusGeometry(0.225, 0.034, 12, 64);
+    const ringGeo = new THREE.TorusGeometry(0.228, 0.026, 16, 96);
     const capGeo = new THREE.CircleGeometry(0.19, 48);
     const starGeo = new THREE.ShapeGeometry(starShape(0.13, 0.035));
     for (const side of [-1, 1] as const) {
@@ -613,17 +666,36 @@ export class MomoRenderer {
       const star = new THREE.Mesh(starGeo, this.starMat);
       star.rotation.x = -Math.PI / 2;
       star.position.y = 0.207;
-      group.add(cup, ring, cap, star);
+      const lip = new THREE.Mesh(lipGeo, bezelMat);
+      lip.rotation.x = Math.PI / 2;
+      lip.position.y = 0.188;
+      const halo = new THREE.Mesh(haloGeo, this.haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.212;
+      group.add(cup, lip, ring, cap, star, halo);
       this.head.add(group);
       this.phones.push({ group, ring, star });
     }
 
     // Orbit ring and the glow pooled underneath ("3D presence")
-    this.orbitMat = new THREE.MeshBasicMaterial({ color: "#6f86ff", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    this.orbitMat = new THREE.ShaderMaterial({
+      uniforms: this.orbitU,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vP; uniform vec3 uColor; uniform float uOpacity;
+        void main() {
+          float d = length(vP) - 1.48;
+          float a = exp(-pow(d / 0.007, 2.0)) + 0.4 * exp(-pow(d / 0.045, 2.0)) + 0.12 * exp(-pow(d / 0.14, 2.0));
+          gl_FragColor = vec4(uColor * a * uOpacity, a * uOpacity);
+        }`,
+    });
     this.orbitGroup = new THREE.Group();
     this.orbitGroup.rotation.set(Math.PI / 2 + 0.2, 0, 0.06);
     this.orbitGroup.position.y = -0.42;
-    this.orbit = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.007, 6, 160), this.orbitMat);
+    this.orbit = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.76, 256, 1), this.orbitMat);
     this.orbitGroup.add(this.orbit);
     this.root.add(this.orbitGroup);
     const glowTex = glowTexture();
@@ -636,6 +708,10 @@ export class MomoRenderer {
     this.pool.position.set(0, -1.12, -0.4);
     this.pool.scale.set(2.6, 0.55, 1);
     this.root.add(this.pool);
+    this.backGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#4d63ff", transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.backGlow.position.set(0, 0.05, -1.6);
+    this.backGlow.scale.set(3.8, 3.1, 1);
+    this.root.add(this.backGlow);
 
     // Floating effects: "!!", "?", "z", sparkles
     const fxKinds: [Fx, number][] = [
@@ -706,10 +782,10 @@ export class MomoRenderer {
     g.setTransform(1, 0, 0, 1, 0, 0);
     // Pearl face with a soft inner shade toward the bezel
     const base = g.createRadialGradient(N * 0.46, N * 0.4, N * 0.05, N / 2, N / 2, N * 0.56);
-    base.addColorStop(0, "#fdfdff");
-    base.addColorStop(0.62, "#eff0fa");
-    base.addColorStop(0.9, "#d7daf0");
-    base.addColorStop(1, "#b8bde0");
+    base.addColorStop(0, "#ffffff");
+    base.addColorStop(0.7, "#f7f8fe");
+    base.addColorStop(0.92, "#eceefa");
+    base.addColorStop(1, "#e2e5f6");
     g.fillStyle = base;
     g.fillRect(0, 0, N, N);
     // World units from the plate centre, y up (the plate stretches it back to round)
@@ -779,8 +855,8 @@ export class MomoRenderer {
     const f = this.f;
     const ex = side * EYE_X + f.gx * 0.045;
     const ey = EYE_Y + f.gy * 0.035;
-    const rx = 0.12 * f.eyeScale;
-    const ry = 0.148 * f.eyeScale;
+    const rx = 0.136 * f.eyeScale;
+    const ry = 0.162 * f.eyeScale;
     const squeeze = clamp(f.squeeze, 0, 1);
     const openA = smooth(0.14, 0.32, o) * (1 - squeeze);
     const closedA = (1 - smooth(0.1, 0.3, o)) * (1 - squeeze);
@@ -805,18 +881,29 @@ export class MomoRenderer {
       g.beginPath();
       g.ellipse(ex, cy, rx, h, 0, 0, Math.PI * 2);
       const fill = g.createLinearGradient(0, cy + h, 0, cy - h);
-      fill.addColorStop(0, "#0b0c16");
-      fill.addColorStop(1, "#2a2f5e");
+      fill.addColorStop(0, "#1d2350");
+      fill.addColorStop(0.55, "#0b0c18");
+      fill.addColorStop(1, "#05060c");
       g.fillStyle = fill;
       g.fill();
       g.clip();
-      // Highlights: one big, one small, like the sheet
+      // A soft blue bounce light along the bottom
+      const bounce = g.createRadialGradient(ex, cy - h * 1.05, 0, ex, cy - h * 1.05, h * 0.95);
+      bounce.addColorStop(0, "rgba(120,150,255,0.55)");
+      bounce.addColorStop(1, "rgba(120,150,255,0)");
+      g.fillStyle = bounce;
+      g.fillRect(ex - rx, cy - h, rx * 2, h * 2);
+      // Highlights: one big, one small, one tiny, like the sheet
       g.fillStyle = "#ffffff";
       g.beginPath();
-      g.arc(ex - rx * 0.32, cy + h * 0.36, rx * 0.4, 0, Math.PI * 2);
+      g.ellipse(ex - rx * 0.28, cy + h * 0.34, rx * 0.44, rx * 0.4, -0.3, 0, Math.PI * 2);
       g.fill();
       g.beginPath();
-      g.arc(ex + rx * 0.36, cy - h * 0.4, rx * 0.17, 0, Math.PI * 2);
+      g.arc(ex + rx * 0.38, cy - h * 0.36, rx * 0.17, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha *= 0.8;
+      g.beginPath();
+      g.arc(ex + rx * 0.12, cy + h * 0.62, rx * 0.08, 0, Math.PI * 2);
       g.fill();
       g.restore();
     }
@@ -943,7 +1030,7 @@ export class MomoRenderer {
     g.restore();
 
     const glyph = led ? LED_BLINK : LED_HAPPY;
-    const cell = 0.03;
+    const cell = 0.04;
     const scan = ((this.t * 0.9) % 1.6) - 0.8; // a shimmer sweeping across
     for (const side of [-1, 1]) {
       const cx = side * EYE_X + this.f.gx * 0.02;
@@ -978,9 +1065,10 @@ export class MomoRenderer {
     this.renderer.toneMappingExposure = dark ? 1.22 : 1.04;
     this.rim.value.set(dark ? "#3550ff" : "#6f86ff").multiplyScalar(dark ? 0.55 : 0.28);
     this.pool.material.opacity = dark ? 0.5 : 0.22;
-    this.orbitMat.opacity = dark ? 0.55 : 0.4;
+    this.orbitU.uOpacity.value = dark ? 0.9 : 0.55;
     this.orbitMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-    this.orbitMat.color.set(dark ? "#6f86ff" : "#5468e8");
+    this.backGlow.material.opacity = dark ? 0.3 : 0.1;
+    this.haloMat.opacity = dark ? 1 : 0.45;
     const fxColor = dark ? "#ffffff" : "#33385a";
     for (const x of this.fx) x.mat.color.set(x.kind === "sparkle" ? (dark ? "#b8c6ff" : "#5b6cff") : fxColor);
     this.renderOnce();
@@ -1007,6 +1095,8 @@ export class MomoRenderer {
               vec3 c = mix(lo, hi, smoothstep(-0.6, 0.8, d.y));
               c += vec3(0.75, 0.76, 0.82) * smoothstep(-0.2, 1.0, d.z) * 0.9;       // front fill: a bright face
               c += vec3(3.2) * lobe(d, vec3(-0.55, 0.65, 0.6), 0.09);              // key softbox
+              c += vec3(2.4) * smoothstep(0.08, 0.0, abs(d.y - 0.62)) * smoothstep(0.1, 0.5, d.z);   // overhead strip
+              c += vec3(1.6) * smoothstep(0.05, 0.0, abs(atan(d.x, d.z) + 0.95)) * smoothstep(-0.3, 0.2, d.y) * (1.0 - smoothstep(0.5, 0.8, d.y)); // side strip
               c += vec3(1.4, 1.45, 1.6) * lobe(d, vec3(0.75, 0.25, 0.55), 0.06);   // side fill
               float back = smoothstep(-0.1, -0.7, d.z) * (1.0 - smoothstep(0.1, 0.7, abs(d.y)));
               c += vec3(0.28, 0.38, 1.0) * back * mix(0.9, 2.0, uDark);            // blue rim
@@ -1304,7 +1394,7 @@ export class MomoRenderer {
     this.earL.rotation.set(-0.1 - s.earFold - s.earAsym * 0.3 + flop * 0.5, 0.12, 0.36 + s.earSpread + s.earAsym + twL * 0.05 + flop);
     this.earR.rotation.set(-0.1 - s.earFold + s.earAsym * 0.3 + flop * 0.5, -0.12, -0.36 - s.earSpread - twR * 0.05 - flop);
     this.earGlow.emissive.copy(this.ring);
-    this.earGlow.emissiveIntensity = (0.22 + 0.2 * s.glow) * (1 + 0.15 * Math.sin(t * 1.7) * r);
+    this.earGlow.emissiveIntensity = (0.55 + 0.4 * s.glow) * (1 + 0.15 * Math.sin(t * 1.7) * r);
 
     // Headphones: a breathing glow that pulses with her voice, a slowly turning star
     const pulse = 0.85 + 0.15 * Math.sin(t * 2.1) * r + s.talk * 0.6 + (e === "listening" ? 0.25 * Math.sin(t * 6) * r : 0);
@@ -1323,7 +1413,9 @@ export class MomoRenderer {
     // in the tilted ring's plane, local +y is the front (toward the viewer)
     const front = Math.sin(oa);
     this.orbitSpark.material.opacity = front > 0 ? 0.95 : 0.3;
-    this.orbitMat.color.copy(this.ring).multiplyScalar(this.dark ? 1 : 0.8);
+    this.orbitU.uColor.value.copy(this.ring).multiplyScalar(this.dark ? 1.2 : 0.8);
+    this.haloMat.color.copy(this.ring).multiplyScalar(clamp(s.glow * pulse * 0.7, 0.1, 2));
+    this.backGlow.material.color.copy(this.ring);
     this.pool.material.color.copy(this.ring);
     const hover = 1 - clamp(this.head.position.y * 2, -0.4, 0.4);
     this.pool.scale.set(2.6 * hover, 0.55 * hover, 1);
