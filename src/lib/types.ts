@@ -145,6 +145,10 @@ export type Testimonial = {
   source: string;
   featured: boolean;
   published: boolean;
+  /** Written by a visitor through the site, waiting for (or past) review. */
+  submitted?: boolean;
+  /** The writer's email, for the owner only (never sent to visitors). */
+  contact?: string;
   sort_order: number;
   updated_at?: string;
 };

@@ -128,6 +128,8 @@ export const TestimonialSchema = z.object({
   avatar_url: z.string().nullable(),
   source_url: optionalUrl,
   source: z.string().trim().max(40),
+  contact: z.string().trim().max(200).optional().default(""),
+  submitted: z.boolean().optional().default(false),
   featured: z.boolean(),
   published: z.boolean(),
   sort_order: z.number().int(),

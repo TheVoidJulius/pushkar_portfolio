@@ -1,10 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- small avatars from storage */
 
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRight, ChevronDown, PenLine } from "lucide-react";
 import { useState } from "react";
 import type { Testimonial } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
+import { TestimonialForm } from "./TestimonialForm";
 
 export function TestimonialCard({ t }: { t: Testimonial }) {
   return (
@@ -57,6 +59,7 @@ const PLACEHOLDERS: Testimonial[] = [
 /** Featured testimonials first; the rest open in place. */
 export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: number }) {
   const [all, setAll] = useState(false);
+  const [writing, setWriting] = useState(false);
   const sample = items.length === 0;
   const list = sample ? PLACEHOLDERS : items;
   const ordered = [...list.filter((t) => t.featured), ...list.filter((t) => !t.featured)];
@@ -71,8 +74,8 @@ export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: numbe
         {sample && (
           <p className="max-w-md text-[14.5px] text-ink-3">
             These seats are still empty. Worked with me?{" "}
-            <a href="#contact" className="text-ink underline-offset-4 hover:underline">
-              Send me a line
+            <a href="#write-testimonial" onClick={() => setWriting(true)} className="text-ink underline-offset-4 hover:underline">
+              Write a line
             </a>{" "}
             and it goes up here.
           </p>
@@ -97,6 +100,29 @@ export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: numbe
           </button>
         </p>
       )}
+
+      <FadeUp>
+        <div id="write-testimonial" className="mx-auto mt-14 max-w-2xl scroll-mt-28 rounded-[20px] bg-surface p-6 text-center md:p-8">
+          <button
+            type="button"
+            onClick={() => setWriting((w) => !w)}
+            aria-expanded={writing}
+            aria-controls="testimonial-form"
+            className="inline-flex items-center gap-2 text-[15.5px] font-medium text-ink"
+          >
+            <PenLine className="size-4" /> Worked with me? Write a testimonial <ChevronDown className={`size-4 transition ${writing ? "rotate-180" : ""}`} />
+          </button>
+          <AnimatePresence initial={false}>
+            {writing && (
+              <motion.div id="testimonial-form" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <div className="pt-6">
+                  <TestimonialForm />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </FadeUp>
     </section>
   );
 }
