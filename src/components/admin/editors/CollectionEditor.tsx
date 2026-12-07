@@ -33,7 +33,7 @@ type Props<T extends Row> = {
   fields: FieldSpec[];
   schema: z.ZodType;
   /** Card line: main text, secondary text, thumbnail. */
-  summary: (row: T) => { title: string; subtitle?: string; image?: string | null };
+  summary: (row: T) => { title: string; subtitle?: string; image?: string | null; badge?: string };
   canFeature?: boolean;
   /** Optional tabs that split the list (e.g. shelf kinds). */
   groups?: { key: string; value: string; label: string }[];
@@ -157,6 +157,7 @@ export function CollectionEditor<T extends Row>(props: Props<T>) {
                   <p className="flex items-center gap-2 truncate text-[15px] font-semibold">
                     {s.title}
                     {r.featured && <Star className="size-3.5 shrink-0 fill-amber text-amber" aria-label="Featured" />}
+                    {s.badge && <span className="shrink-0 rounded-full bg-amber/15 px-2 py-0.5 text-[11.5px] font-medium text-amber">{s.badge}</span>}
                   </p>
                   {s.subtitle && <p className="truncate text-[13px] text-ink-3">{s.subtitle}</p>}
                 </div>

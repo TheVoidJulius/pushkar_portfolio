@@ -14,7 +14,7 @@ export function TestimonialsEditor({ initial }: { initial: Testimonial[] }) {
       table="testimonials"
       title="Testimonials"
       noun="testimonial"
-      description="What people said about you. Featured ones appear on the home page; all published ones are on /testimonials."
+      description="What people said about you. Ones written on the site arrive here as drafts marked To review: read them, then publish. Featured ones are shown first."
       initial={initial}
       canFeature
       schema={TestimonialSchema}
@@ -26,17 +26,25 @@ export function TestimonialsEditor({ initial }: { initial: Testimonial[] }) {
         avatar_url: null,
         source_url: null,
         source: "",
+        contact: "",
+        submitted: false,
         featured: true,
         published: false,
         sort_order: order,
       })}
-      summary={(t) => ({ title: t.name || "Untitled", subtitle: t.quote, image: t.avatar_url })}
+      summary={(t) => ({
+        title: t.name || "Untitled",
+        subtitle: t.submitted && t.contact ? `${t.contact} · ${t.quote}` : t.quote,
+        image: t.avatar_url,
+        badge: t.submitted && !t.published ? "To review" : t.submitted ? "From the site" : undefined,
+      })}
       fields={[
         { key: "quote", label: "What they said", type: "textarea", rows: 5, max: 1200 },
         { key: "name", label: "Name", type: "text", max: 120 },
         { key: "role", label: "Role", type: "text", max: 160, placeholder: "e.g. Founder at Acme" },
         { key: "source", label: "Where they said it", type: "text", max: 40, placeholder: "X, LinkedIn, Reddit…" },
         { key: "source_url", label: "Link to the original post", type: "url", hint: "Optional, but it makes the quote checkable." },
+        { key: "contact", label: "Their email", type: "text", max: 200, hint: "Private. Filled in when they wrote it on the site." },
         { key: "avatar_url", label: "Photo", type: "image", folder: "testimonials", aspect: "aspect-square", hint: "Square · max 5 MB" },
       ]}
     />

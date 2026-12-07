@@ -91,10 +91,13 @@ const loadRows = cache(async () => {
  * Sponsors are read through the public_sponsors view, which leaves out the
  * private contact column; the admin reads the table itself (RLS allows it).
  */
+const TESTIMONIAL_COLUMNS = "id,name,role,quote,avatar_url,source_url,source,featured,published,submitted,sort_order,created_at,updated_at" as const;
+
 const loadExtras = cache(async (asAdmin: boolean) => {
   const supabase = await createSupabaseServerClient();
   const [testimonials, sponsors, shelf, support] = await Promise.all([
-    supabase.from("testimonials").select("*").order("sort_order").order("created_at"),
+    // Visitors may not read the private contact column, so they ask for the rest by name
+    supabase.from("testimonials").select(asAdmin ? "*" : TESTIMONIAL_COLUMNS).order("sort_order").order("created_at"),
     asAdmin
       ? supabase.from("sponsors").select("*").order("sort_order").order("created_at")
       : supabase.from("public_sponsors").select("*").order("sort_order").order("created_at"),
@@ -107,7 +110,7 @@ const loadExtras = cache(async (asAdmin: boolean) => {
     return null;
   }
   return {
-    testimonials: (testimonials.data ?? []) as Testimonial[],
+    testimonials: (testimonials.data ?? []) as unknown as Testimonial[],
     sponsors: (sponsors.data ?? []) as Sponsor[],
     shelf: (shelf.data ?? []) as ShelfItem[],
     support: (support.data ?? demoContent.support) as SupportSettings,

@@ -40,3 +40,44 @@ export const SponsorClaimSchema = z.object({
 });
 
 export type SponsorClaimInput = z.input<typeof SponsorClaimSchema>;
+
+/** "Write a testimonial", shared by the form (client) and /api/testimonials/submit (server). */
+export const TestimonialSubmitSchema = z.object({
+  quote: z
+    .string()
+    .trim()
+    .min(20, "A sentence or two, please (20+ characters).")
+    .max(1200, "Keep it under 1,200 characters."),
+  name: z.string().trim().min(1, "Who's saying it?").max(120, "Keep it under 120 characters."),
+  role: z.string().trim().max(160, "Keep it under 160 characters.").optional().default(""),
+  source_url: optionalLink,
+  contact: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => v === "" || /^\S+@\S+\.\S+$/.test(v), "That email doesn't look quite right.")
+    .optional()
+    .default(""),
+  // Honeypot — real people leave this empty
+  website: z.string().max(0).optional().default(""),
+});
+
+export type TestimonialSubmitInput = z.input<typeof TestimonialSubmitSchema>;
+
+/** A label for where a profile link points, shown on the card ("LinkedIn ↗"). */
+export function sourceLabel(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    const known: Record<string, string> = {
+      "linkedin.com": "LinkedIn",
+      "x.com": "X",
+      "twitter.com": "X",
+      "github.com": "GitHub",
+      "instagram.com": "Instagram",
+      "reddit.com": "Reddit",
+    };
+    return known[host] ?? Object.entries(known).find(([h]) => host.endsWith(`.${h}`))?.[1] ?? "Profile";
+  } catch {
+    return "";
+  }
+}
