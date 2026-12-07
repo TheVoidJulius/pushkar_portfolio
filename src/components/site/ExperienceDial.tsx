@@ -16,8 +16,18 @@ import type { Experience } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { SectionPill } from "./Chrome";
 
-const STEP = 26; // degrees between companies on the dial
+// degrees between companies on the dial: roomy for a few, packed to fit up to ~13
+const stepFor = (n: number) => Math.min(26, 310 / Math.max(1, n - 1));
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+/** LinkedIn-style length, counting both end months: "1 yr 5 mos". */
+const span = (start: string, end: string | null) => {
+  const a = new Date(`${start}T00:00:00Z`);
+  const b = end ? new Date(`${end}T00:00:00Z`) : new Date();
+  const m = Math.max(1, (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth() + 1);
+  const y = Math.floor(m / 12);
+  const r = m % 12;
+  return [y && `${y} yr`, r && `${r} mo${r > 1 ? "s" : ""}`].filter(Boolean).join(" ");
+};
 const ease = [0.23, 1, 0.32, 1] as const;
 
 // The role card warps through a wide lens as it changes, in the direction of travel
@@ -36,7 +46,7 @@ const cardWarp = {
 };
 
 /** The dial's ticks and company names. Drawn once, reused by the chromatic ghost layers. */
-function DialFace({ items, active }: { items: Experience[]; active: number }) {
+function DialFace({ items, active, step }: { items: Experience[]; active: number; step: number }) {
   // Ticks every 2°, longer every 10°
   const ticks = useMemo(() => Array.from({ length: 180 }, (_, i) => i * 2), []);
   return (
@@ -58,16 +68,21 @@ function DialFace({ items, active }: { items: Experience[]; active: number }) {
         );
       })}
       {items.map((e, i) => (
-        <g key={e.id} transform={`rotate(${i * STEP} 500 500)`}>
+        <g key={e.id} transform={`rotate(${i * step} 500 500)`}>
           <line x1="500" y1="10" x2="500" y2="40" stroke="currentColor" strokeWidth="2.2" className={i === active ? "text-ink" : "text-ink-3"} />
+          {/* a live dot for the roles still going */}
+          {e.is_current && <circle cx="500" cy="48" r="3" className="fill-mint" />}
           <text
             x="500"
-            y="62"
+            y="68"
             textAnchor="middle"
             className={`transition-[fill] duration-300 ${i === active ? "fill-ink" : "fill-ink-3"}`}
-            style={{ fontSize: 13, letterSpacing: "-0.01em" }}
+            style={{ fontSize: e.company.length > 16 ? 11.5 : 13.5, fontWeight: i === active ? 600 : 400, letterSpacing: "-0.01em" }}
           >
             {e.company}
+          </text>
+          <text x="500" y="83" textAnchor="middle" className="fill-ink-3" style={{ fontSize: 9.5, fontFamily: "var(--font-mono, monospace)", opacity: 0.8 }}>
+            {new Date(`${e.start_date}T00:00:00Z`).getUTCFullYear()}
           </text>
         </g>
       ))}
@@ -86,6 +101,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const n = Math.max(1, items.length);
+  const STEP = stepFor(n);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.6 });
   const rotate = useTransform(smooth, [0.08, 0.92], [0, -(n - 1) * STEP]);
@@ -170,7 +186,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   const effects = !reduce;
 
   return (
-    <section id="experience" ref={ref} aria-labelledby="experience-title" style={{ height: `${120 + n * 55}vh` }} className="relative">
+    <section id="experience" ref={ref} aria-labelledby="experience-title" style={{ height: `${110 + n * 34}vh` }} className="relative">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center overflow-hidden">
         {/* Lens glows and side flares, lit by the dial's speed */}
         {effects && (
@@ -187,7 +203,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
         </h2>
 
         {/* The dial */}
-        <div className="pointer-events-none absolute top-[22vh] left-1/2 aspect-square w-[max(150vw,900px)] -translate-x-1/2 md:w-[min(1500px,104vw)]">
+        <div className="pointer-events-none absolute top-[24vh] left-1/2 aspect-square w-[max(128vw,720px)] -translate-x-1/2 md:w-[min(1100px,84vw)]">
           <div className="absolute inset-0 rounded-full bg-surface" />
           {effects && <motion.div aria-hidden className="chrome-rim absolute inset-0 rounded-full" style={{ opacity: rimOpacity }} />}
           {effects && (
@@ -198,7 +214,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                 style={{ rotate: ghostA, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
-                <DialFace items={items} active={active} />
+                <DialFace items={items} active={active} step={STEP} />
               </motion.svg>
               <motion.svg
                 viewBox="0 0 1000 1000"
@@ -206,19 +222,19 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                 style={{ rotate: ghostB, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
-                <DialFace items={items} active={active} />
+                <DialFace items={items} active={active} step={STEP} />
               </motion.svg>
             </>
           )}
           <motion.svg viewBox="0 0 1000 1000" className="absolute inset-0 h-full w-full will-change-transform" style={{ rotate }} aria-hidden>
-            <DialFace items={items} active={active} />
+            <DialFace items={items} active={active} step={STEP} />
           </motion.svg>
           {/* fixed pointer */}
           <span className="absolute top-[-1.6%] left-1/2 h-[3.4%] w-[1.5px] -translate-x-1/2 bg-ink" />
         </div>
 
         {/* Centre content (does not rotate) */}
-        <div className="relative z-10 mt-[17vh] flex w-full max-w-[640px] flex-col items-center px-5">
+        <div className="relative z-10 mt-[16vh] flex w-full max-w-[600px] flex-col items-center px-5">
           {showAssistant && <MomoLine id="experience" size={108} />}
           <div className="mt-8 w-full [perspective:900px]">
             <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -235,12 +251,25 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                 >
                   {effects && warpKey > 0 && <span key={warpKey} aria-hidden data-dir={dir} className="warp-streak chrome-streak" />}
                   <div key={`c${warpKey}`} className={effects && warpKey > 0 ? "chroma-split" : undefined}>
-                    <p className="font-mono text-[12px] text-ink-3">
-                      {fmt(cur.start_date)} — {cur.is_current ? "Now" : cur.end_date ? fmt(cur.end_date) : ""}
-                      {cur.location ? ` · ${cur.location}` : ""}
-                    </p>
-                    <h3 className="mt-2">
-                      {cur.role} <span className="text-ink-3">at {cur.company}</span>
+                    <div className="flex items-center justify-between gap-3 font-mono text-[12px] text-ink-3">
+                      <span>
+                        {fmt(cur.start_date)} — {cur.is_current ? "Present" : cur.end_date ? fmt(cur.end_date) : ""}
+                        <span className="opacity-70"> · {span(cur.start_date, cur.is_current ? null : cur.end_date)}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">
+                        {String(active + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+                      </span>
+                    </div>
+                    {cur.location && <p className="mt-1 font-mono text-[12px] text-ink-3/80">{cur.location}</p>}
+                    <h3 className="mt-3 flex flex-wrap items-center gap-x-2">
+                      <span>
+                        {cur.role} <span className="text-ink-3">at {cur.company}</span>
+                      </span>
+                      {cur.is_current && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-mint/15 px-2 py-0.5 font-mono text-[11px] text-ink-2">
+                          <span className="size-1.5 animate-pulse rounded-full bg-mint" /> now
+                        </span>
+                      )}
                     </h3>
                     {cur.description && <p className="mt-2 text-ink-3">{cur.description}</p>}
                     {cur.achievements.length > 0 && (
@@ -269,7 +298,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
           </div>
 
           <div className="mt-8 flex flex-col items-center gap-2 text-center">
-            <p className="text-ink-3">Where I&apos;ve worked</p>
+            <p className="text-ink-3">Where I&apos;ve been, newest first</p>
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               {cur && (
                 <motion.div
