@@ -1,26 +1,138 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Home, Moon, Play, RotateCcw, Sun, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { SECTION_LABELS, SECTIONS } from "@/lib/assistant/protocol";
+import { Compass, FileText, Layers, Moon, Play, RotateCcw, Send, Smile, Sun, Volume2, VolumeX, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { SECTION_LABELS, SECTIONS, type SectionId } from "@/lib/assistant/protocol";
 import { lockScroll, scrollToSection } from "@/lib/scroll";
 import { MusicButton } from "../music/MusicPlayer";
 import { NowOrb } from "./NowOrb";
 import { PillNote, SectionSticker } from "./Stickers";
 import { useAssistant } from "../momo/AssistantProvider";
 import { replayIntro } from "./introControl";
-import { ThemePicker, toggleTheme, useFollowSystemTheme, useTheme } from "./ThemeToggle";
+import { ThemePicker, toggleTheme, useFollowSystemTheme, useTheme, useUiSound } from "./ThemeToggle";
 import { openCommandPalette } from "./CommandPalette";
+import { HouseIcon, LiquidNavbar, type NimbusFx } from "./nav/LiquidNavbar";
 
 const ease = [0.23, 1, 0.32, 1] as const;
 
-/** Floating pill controls, top-centre: home · sound · theme · menu */
+const ico = { className: "size-[17px]", strokeWidth: 1.9 } as const;
+
+/** The sections in the liquid pill (the menu has all of them). `phone`: kept on narrow screens. */
+const NAV_LINKS: {
+  id: SectionId;
+  label: string;
+  icon: ReactNode;
+  fx: NimbusFx;
+  phone: boolean;
+}[] = [
+  { id: "hero", label: "Home", icon: HouseIcon, fx: "glow", phone: true },
+  {
+    id: "work",
+    label: "Work",
+    icon: <Layers {...ico} />,
+    fx: "drop",
+    phone: true,
+  },
+  {
+    id: "experience",
+    label: "Experience",
+    icon: <Compass {...ico} />,
+    fx: "spin",
+    phone: false,
+  },
+  {
+    id: "about",
+    label: "About",
+    icon: <Smile {...ico} />,
+    fx: "wave",
+    phone: false,
+  },
+  {
+    id: "contact",
+    label: "Contact",
+    icon: <Send {...ico} />,
+    fx: "plane",
+    phone: true,
+  },
+];
+
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
+/**
+ * Which of `ids` the reader is in: of the page's sections, the last one whose top
+ * has passed 40% of the screen, rounded back to the nearest id in the list (so
+ * Skills counts as Work and GitHub as Experience). `hold` pauses it while a
+ * click scrolls past the sections in between.
+ */
+function useSectionInView(ids: string[], hold: RefObject<number>) {
+  const [at, setAt] = useState(0);
+  useEffect(() => {
+    const order = SECTIONS as readonly string[];
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      if (performance.now() < hold.current) return;
+      const line = window.innerHeight * 0.4;
+      let cur = 0;
+      order.forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) cur = i;
+      });
+      let pick = 0;
+      ids.forEach((id, i) => {
+        if (order.indexOf(id) <= cur) pick = i;
+      });
+      setAt(pick);
+    };
+    const queue = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    queue();
+    window.addEventListener("scroll", queue, { passive: true });
+    window.addEventListener("resize", queue);
+    return () => {
+      window.removeEventListener("scroll", queue);
+      window.removeEventListener("resize", queue);
+      cancelAnimationFrame(raf);
+    };
+  }, [ids, hold]);
+  return [at, setAt] as const;
+}
+
+/** The liquid pill, top-centre: the main sections, then sound · theme · music · résumé · menu */
 export function TopNav({ showAssistant }: { showAssistant: boolean }) {
   const a = useAssistant();
   const theme = useTheme();
+  const sound = useUiSound();
   const [menu, setMenu] = useState(false);
   useFollowSystemTheme();
+  const phone = useMedia("(max-width: 639px)");
+  const wide = useMedia("(min-width: 1180px)");
+  const links = useMemo(() => NAV_LINKS.filter((l) => !phone || l.phone), [phone]);
+  const ids = useMemo(() => links.map((l) => l.id), [links]);
+  const items = useMemo(
+    () =>
+      links.map((l) => ({
+        label: l.label,
+        href: `#${l.id}`,
+        icon: l.icon,
+        fx: l.fx,
+      })),
+    [links],
+  );
+  const hold = useRef(0);
+  const [at, setAt] = useSectionInView(ids, hold);
 
   useEffect(() => {
     lockScroll(menu);
@@ -31,52 +143,67 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
       <a href="#work" className="sr-only z-[90] rounded-full bg-ink px-4 py-2 text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
-      <nav aria-label="Main" className="fixed top-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2">
-        <button type="button" onClick={() => scrollToSection("hero")} className="float-btn" aria-label="Back to top">
-          <Home className="size-[15px]" strokeWidth={2.2} />
-        </button>
-        {showAssistant && a.settings.voice_enabled && a.voiceAvailable && (
-          <button
-            type="button"
-            onClick={() => (a.needsSound ? a.enableSound() : a.toggleMute())}
-            className="float-btn"
-            aria-label={a.needsSound ? "Turn sound on" : "Turn sound off"}
-            aria-pressed={!a.needsSound}
-          >
-            {a.needsSound ? <VolumeX className="size-[15px]" strokeWidth={2.2} /> : <Volume2 className="size-[15px]" strokeWidth={2.2} />}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
-          className="float-btn"
-          aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      {/* On phones the pill sits to the right, clear of the "coding now" orb */}
+      <div className="fixed top-3 right-3 z-50 sm:right-auto sm:left-1/2 sm:-translate-x-1/2">
+        <LiquidNavbar
+          items={items}
+          active={at}
+          onSelect={(i) => {
+            hold.current = performance.now() + 1400;
+            setAt(i);
+            scrollToSection(links[i].id);
+          }}
+          tone={theme === "dark" ? "dark" : "light"}
+          compact={!wide}
+          sound={sound}
         >
-          {/* The icon spins round as it swaps */}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={theme ?? "light"}
-              initial={{ rotate: -120, scale: 0.4, opacity: 0 }}
-              animate={{ rotate: 0, scale: 1, opacity: 1 }}
-              exit={{ rotate: 120, scale: 0.4, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 420, damping: 22 }}
-              className="grid place-items-center"
+          {showAssistant && a.settings.voice_enabled && a.voiceAvailable && (
+            <button
+              type="button"
+              onClick={() => (a.needsSound ? a.enableSound() : a.toggleMute())}
+              className="nimbus-ctl"
+              aria-label={a.needsSound ? "Turn sound on" : "Turn sound off"}
+              aria-pressed={!a.needsSound}
             >
-              {theme === "dark" ? <Sun className="size-[15px]" strokeWidth={2.2} /> : <Moon className="size-[15px]" strokeWidth={2.2} />}
-            </motion.span>
-          </AnimatePresence>
-        </button>
-        <MusicButton />
-        <a href="/resume" className="float-btn px-3 text-[12px] font-medium whitespace-nowrap" aria-label="Recruiter mode: open the plain résumé">
-          Recruiter mode
-        </a>
-        <button type="button" onClick={() => setMenu(true)} className="float-btn w-[54px]" aria-label="Open menu" aria-expanded={menu}>
-          <span className="flex flex-col gap-[5px]" aria-hidden>
-            <span className="h-[1.6px] w-[18px] rounded bg-current" />
-            <span className="h-[1.6px] w-[18px] rounded bg-current" />
-          </span>
-        </button>
-      </nav>
+              {a.needsSound ? <VolumeX className="size-[15px]" strokeWidth={2.2} /> : <Volume2 className="size-[15px]" strokeWidth={2.2} />}
+            </button>
+          )}
+          {/* On phones the theme lives in the menu (Light · Dark · System), to keep the pill short */}
+          {!phone && (
+            <button
+              type="button"
+              onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
+              className="nimbus-ctl"
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              {/* The icon spins round as it swaps */}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={theme ?? "light"}
+                  initial={{ rotate: -120, scale: 0.4, opacity: 0 }}
+                  animate={{ rotate: 0, scale: 1, opacity: 1 }}
+                  exit={{ rotate: 120, scale: 0.4, opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                  className="grid place-items-center"
+                >
+                  {theme === "dark" ? <Sun className="size-[15px]" strokeWidth={2.2} /> : <Moon className="size-[15px]" strokeWidth={2.2} />}
+                </motion.span>
+              </AnimatePresence>
+            </button>
+          )}
+          <MusicButton className="nimbus-ctl" />
+          <a href="/resume" className="nimbus-ctl nimbus-ctl-text" aria-label="Recruiter mode: open the plain résumé" title="Recruiter mode">
+            <FileText className="size-[15px] min-[1180px]:hidden" strokeWidth={2.1} aria-hidden />
+            <span className="hidden min-[1180px]:inline">Recruiter mode</span>
+          </a>
+          <button type="button" onClick={() => setMenu(true)} className="nimbus-ctl w-[46px] max-sm:w-[38px]" aria-label="Open menu" aria-expanded={menu}>
+            <span className="flex flex-col gap-[5px]" aria-hidden>
+              <span className="h-[1.6px] w-[17px] rounded bg-current" />
+              <span className="h-[1.6px] w-[17px] rounded bg-current" />
+            </span>
+          </button>
+        </LiquidNavbar>
+      </div>
       <NowOrb />
 
       <AnimatePresence>

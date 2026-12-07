@@ -37,14 +37,14 @@ export function MusicPlayer() {
 }
 
 /** The nav-bar button: opens the player, shows a live equaliser while music plays. */
-export function MusicButton() {
+export function MusicButton({ className = "float-btn" }: { className?: string }) {
   const view = useMusic((s) => s.view);
   const playing = useMusic((s) => s.playing);
   return (
     <button
       type="button"
       onClick={() => (view === "open" ? music.dock() : music.open())}
-      className="float-btn"
+      className={className}
       aria-label={view === "open" ? "Tuck the music player away" : "Open the music player"}
       aria-expanded={view === "open"}
     >
