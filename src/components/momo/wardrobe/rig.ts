@@ -10,9 +10,9 @@ import type { OutfitId } from "./outfits";
  */
 
 // Body proportions from MomoRenderer (the puffball is a scaled unit sphere)
-const SX = 1.02;
-const SY = 0.96;
-const SZ = 0.98;
+const SX = 1.16;
+const SY = 0.9;
+const SZ = 0.96;
 const surfZ = (x: number, y: number) => SZ * Math.sqrt(Math.max(0, 1 - (x / SX) ** 2 - (y / SY) ** 2));
 
 type Look = { skin: THREE.Material; root: THREE.Group; ready: boolean };
