@@ -110,6 +110,41 @@ function useSectionInView(ids: string[], hold: RefObject<number>) {
   return [at, setAt] as const;
 }
 
+/**
+ * Out of the way while reading: hidden as the page scrolls down, back the
+ * moment it scrolls up. Always shown near the top and while `hold` is set (a
+ * nav click is scrolling the page).
+ */
+function useHideOnScroll(hold: RefObject<number>) {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const y = window.scrollY;
+      if (y < 120 || performance.now() < hold.current) {
+        setHidden(false);
+        last = y;
+        return;
+      }
+      const d = y - last;
+      if (Math.abs(d) < 6) return; // ignore jitter; small moves add up
+      setHidden(d > 0);
+      last = y;
+    };
+    const queue = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    window.addEventListener("scroll", queue, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", queue);
+      cancelAnimationFrame(raf);
+    };
+  }, [hold]);
+  return hidden;
+}
+
 /** The liquid pill, top-centre: the main sections, then sound · theme · music · résumé · menu */
 export function TopNav({ showAssistant }: { showAssistant: boolean }) {
   const a = useAssistant();
@@ -133,6 +168,7 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
   );
   const hold = useRef(0);
   const [at, setAt] = useSectionInView(ids, hold);
+  const hidden = useHideOnScroll(hold) && !menu;
 
   useEffect(() => {
     lockScroll(menu);
@@ -144,7 +180,9 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
         Skip to content
       </a>
       {/* On phones the pill sits to the right, clear of the "coding now" orb */}
-      <div className="fixed top-3 right-3 z-50 sm:right-auto sm:left-1/2 sm:-translate-x-1/2">
+      <div
+        className={`fixed top-3 right-3 z-50 transition-[translate,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:translate-y-0 focus-within:opacity-100 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 ${hidden ? "-translate-y-[calc(100%+1.5rem)] opacity-0" : ""}`}
+      >
         <LiquidNavbar
           items={items}
           active={at}

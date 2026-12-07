@@ -1,56 +1,21 @@
 "use client";
-/* eslint-disable @next/next/no-img-element -- covers and logos come from storage at any size */
 
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, BadgeCheck, ChevronDown } from "lucide-react";
 import { useState, type ComponentType } from "react";
-import type { IconType } from "react-icons";
-import { FaAws, FaDev, FaGithub, FaGoogle, FaLinkedin, FaMedium, FaMicrosoft, FaXTwitter, FaYoutube } from "react-icons/fa6";
-import { SiArxiv, SiCoursera, SiEa, SiMeta } from "react-icons/si";
 import type { NamedStickerProps } from "trazo-stickers";
 import type { ShelfItem, ShelfKind } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
 import { Scribble } from "../Scribble";
 import { STICKERS } from "../Stickers";
 import { Bookshelf } from "./Bookshelf";
+import { issuerMark, LogoTile, siteMark } from "./brandMarks";
 
 const TABS: { kind: ShelfKind; label: string; icon: ComponentType<NamedStickerProps> }[] = [
   { kind: "certificate", label: "Certificates", icon: STICKERS.Trophy },
   { kind: "book", label: "Books", icon: STICKERS.BookStack },
   { kind: "bookmark", label: "Bookmarks", icon: STICKERS.TinyPaperclip },
 ];
-
-/** Hue from a string, so every item without artwork still gets its own colour. */
-const hue = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-
-/** Recognisable colours for issuers that show up a lot; anything else gets a hashed hue. */
-const BRANDS: [RegExp, string, string][] = [
-  [/microsoft|azure/i, "#0a6cff", "#00b7ff"],
-  [/electronic arts|\bea\b/i, "#ff4747", "#7a1fff"],
-  [/coursera/i, "#2a73cc", "#5ab0ff"],
-  [/google/i, "#4285f4", "#34a853"],
-  [/aws|amazon/i, "#ff9900", "#ff5a1f"],
-  [/meta|facebook/i, "#0866ff", "#a033ff"],
-  [/ibm/i, "#0f62fe", "#6ea6ff"],
-];
-
-function palette(key: string): [string, string] {
-  const brand = BRANDS.find(([re]) => re.test(key));
-  if (brand) return [brand[1], brand[2]];
-  const h = hue(key);
-  return [`hsl(${h} 70% 55%)`, `hsl(${(h + 50) % 360} 75% 45%)`];
-}
-
-/** Real logos for issuers we recognise. */
-const ISSUER_LOGOS: [RegExp, IconType][] = [
-  [/microsoft|azure/i, FaMicrosoft],
-  [/electronic arts|\bea\b/i, SiEa],
-  [/coursera/i, SiCoursera],
-  [/google/i, FaGoogle],
-  [/aws|amazon/i, FaAws],
-  [/meta|facebook/i, SiMeta],
-];
-const issuerLogo = (name: string) => ISSUER_LOGOS.find(([re]) => re.test(name))?.[1];
 
 /** "Electronic Arts (EA)" -> "EA", "Microsoft" -> "M". */
 function monogram(name: string) {
@@ -85,35 +50,16 @@ const Sheen = () => (
   />
 );
 
-function Badge({ text, from, to, image, logo: Logo }: { text: string; from: string; to: string; image?: string | null; logo?: IconType }) {
-  return (
-    <span
-      className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-[14px] text-[15px] font-semibold tracking-tight text-white shadow-[0_8px_20px_-8px_var(--badge)]"
-      style={{ background: `linear-gradient(140deg, ${from}, ${to})`, ["--badge" as string]: from }}
-    >
-      {image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : Logo ? <Logo className="size-[22px]" aria-hidden /> : text}
-      <span aria-hidden className="absolute inset-0 rounded-[14px] ring-1 ring-white/25 ring-inset" />
-    </span>
-  );
-}
-
 function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number; wide?: boolean }) {
   const issuer = item.subtitle || hostOf(item.url) || "Certificate";
-  const [from, to] = palette(issuer);
   return (
     <Wrap
       url={item.url}
       label={`${item.title}, issued by ${issuer}`}
       className="group relative flex h-full flex-col overflow-hidden rounded-[22px] bg-surface p-5 ring-1 ring-line transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] hover:ring-line-strong"
     >
-      {/* issuer-coloured glow */}
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute -top-16 -right-16 rounded-full opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-45 ${wide ? "size-72" : "size-44"}`}
-        style={{ background: `radial-gradient(circle, ${from}, ${to})` }}
-      />
       <span className="relative flex items-start justify-between gap-3">
-        <Badge text={monogram(issuer)} from={from} to={to} image={item.image_url} logo={issuerLogo(issuer)} />
+        <LogoTile text={monogram(issuer)} image={item.image_url} mark={issuerMark(issuer)} />
         <span className="flex items-center gap-1.5">
           {index === 0 && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11.5px] font-medium text-accent-text">Latest</span>}
           {item.year && <span className="rounded-full bg-bg/70 px-2.5 py-0.5 text-[12px] text-ink-3 tabular-nums ring-1 ring-line">{item.year}</span>}
@@ -124,7 +70,7 @@ function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number
       </span>
       <span className="relative mt-auto flex items-center justify-between gap-3 pt-5 text-[13.5px] text-ink-3">
         <span className="flex min-w-0 items-center gap-1.5">
-          <BadgeCheck className="size-4 shrink-0" style={{ color: from }} />
+          <BadgeCheck className="size-4 shrink-0" />
           <span className="truncate">{issuer}</span>
         </span>
         {item.url && (
@@ -138,38 +84,15 @@ function CertificateCard({ item, index, wide }: { item: ShelfItem; index: number
   );
 }
 
-/** Sites with a recognisable mark get it; anything else gets a lettered badge. */
-const SITES: [RegExp, IconType, string, string][] = [
-  [/(^|\.)(x|twitter)\.com$/, FaXTwitter, "#1d1d1f", "#3a3a3c"],
-  [/(^|\.)(youtube\.com|youtu\.be)$/, FaYoutube, "#ff2d2d", "#c4001a"],
-  [/(^|\.)github\.com$/, FaGithub, "#24292f", "#57606a"],
-  [/(^|\.)linkedin\.com$/, FaLinkedin, "#0a66c2", "#004182"],
-  [/(^|\.)arxiv\.org$/, SiArxiv, "#b31b1b", "#7a1010"],
-  [/(^|\.)medium\.com$/, FaMedium, "#1d1d1f", "#3a3a3c"],
-  [/(^|\.)dev\.to$/, FaDev, "#1d1d1f", "#3a3a3c"],
-];
-
 function BookmarkCard({ item }: { item: ShelfItem }) {
   const host = hostOf(item.url);
-  const site = SITES.find(([re]) => re.test(host));
-  const [from, to] = site ? [site[2], site[3]] : palette(host || item.title);
   return (
     <Wrap
       url={item.url}
       label={item.title}
       className="group relative flex h-full items-center gap-4 overflow-hidden rounded-[20px] bg-surface p-4 ring-1 ring-line transition duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)] hover:ring-line-strong"
     >
-      {site && !item.image_url ? (
-        <span className="relative grid size-12 shrink-0 place-items-center rounded-[14px] text-white" style={{ background: `linear-gradient(140deg, ${from}, ${to})` }}>
-          {(() => {
-            const Mark = site[1];
-            return <Mark className="size-5" aria-hidden />;
-          })()}
-          <span aria-hidden className="absolute inset-0 rounded-[14px] ring-1 ring-white/20 ring-inset" />
-        </span>
-      ) : (
-        <Badge text={(host || item.title).slice(0, 1).toUpperCase()} from={from} to={to} image={item.image_url} />
-      )}
+      <LogoTile text={(host || item.title).slice(0, 1).toUpperCase()} image={item.image_url} mark={siteMark(host)} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[15px] leading-snug font-medium" title={item.title}>
           {item.title}

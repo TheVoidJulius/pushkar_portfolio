@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { onFrame } from "@/lib/frame";
 import { onOutfitChange, readOutfit, type OutfitId } from "../wardrobe/outfits";
 import { Wardrobe } from "../wardrobe/rig";
 
@@ -348,6 +349,8 @@ export class MomoRenderer {
   private glowWasLit = true;
   private slowFrames = 0;
   private frames = 0;
+  /** The shortest frame seen lately: the display's (or browser's) refresh interval. */
+  private steadyFrame = 1;
   private sinceRender = 0;
   private idleHandle = 0;
 
@@ -398,7 +401,7 @@ export class MomoRenderer {
   private nextLedBlink = 2.5;
   private t = 0;
   private last = 0;
-  private raf = 0;
+  private offFrame: (() => void) | null = null;
   private running = false;
   private disposed = false;
   private wardrobe: Wardrobe | null = null;
@@ -479,8 +482,12 @@ export class MomoRenderer {
   }
 
   private targetBuffer() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
-    return clamp(Math.round((this.displayPx * dpr) / 32) * 32, 128, 640);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Small on screen, fine detail (whiskers, eye highlights, the scarf's
+    // stripes) breaks up at one pixel per pixel, so she is drawn denser there
+    // and the browser scales her down: a few hundred pixels square is cheap
+    const density = this.displayPx < 260 ? 1.6 : 1.15;
+    return clamp(Math.ceil((this.displayPx * dpr * density * this.quality) / 32) * 32, 192, 768);
   }
 
   /** Renders only as many pixels as the cat occupies on screen. */
@@ -492,7 +499,9 @@ export class MomoRenderer {
     // finished growing or shrinking: in flight, CSS scaling covers the gap
     if (now - this.sizeChangedAt < 220 || now - this.lastResize < 400) return;
     const target = this.targetBuffer();
-    if (Math.abs(target - this.bufferPx) < 64) return;
+    // Never stretch a smaller buffer up (that is what made her look soft and
+    // blocky); only shrinking waits for a worthwhile step
+    if (target <= this.bufferPx && this.bufferPx - target < 96) return;
     this.lastResize = now;
     this.bufferPx = target;
     this.renderer.setSize(target, target, false);
@@ -1263,12 +1272,13 @@ export class MomoRenderer {
     this.last = performance.now();
     const loop = (now: number) => {
       if (!this.running) return;
-      this.raf = requestAnimationFrame(loop);
+      // On the page's frame clock, right after her flight has placed the
+      // canvas (priority 10), so the picture and its position change together
       // rAF stamps the frame start, which can come before start()'s performance.now()
       const elapsed = Math.max(0, (now - this.last) / 1000);
       this.last = now;
       this.sinceRender += elapsed;
-      // Small and calm in the corner? 30 fps is indistinguishable and halves GPU use
+      // Small and still in the corner: these frames are cheap, so the performance watch skips them
       const calm = this.displayPx < 130 && !this.talking && Math.abs(this.velocity[0]) + Math.abs(this.velocity[1]) < 20;
       // (She used to drop to 30 fps here when small; it read as choppy, and a
       // canvas this size costs next to nothing at full rate)
@@ -1278,18 +1288,23 @@ export class MomoRenderer {
       if (this.compiled) this.renderer.render(this.scene, this.camera);
       this.watchPerformance(elapsed, calm);
     };
-    this.raf = requestAnimationFrame(loop);
+    this.offFrame = onFrame(loop, 11);
   }
   stop() {
     this.running = false;
-    cancelAnimationFrame(this.raf);
+    this.offFrame?.();
+    this.offFrame = null;
   }
 
   /** Lowers resolution if this device is struggling. Never raises it mid-session. */
   private watchPerformance(elapsed: number, calm: boolean) {
-    if (calm || elapsed > 0.25) return; // throttled frames and tab switches don't count
+    if (calm || elapsed > 0.25 || elapsed <= 0) return; // throttled frames and tab switches don't count
+    // A browser that runs at 30 fps (battery saver, a 30 Hz screen) gives
+    // steady 33 ms frames: that is its pace, not her struggling. Slow means
+    // well over the steady interval.
+    this.steadyFrame = Math.min(this.steadyFrame * 1.002, Math.max(elapsed, 1 / 240));
     this.frames++;
-    if (elapsed > 0.024) this.slowFrames++;
+    if (elapsed > this.steadyFrame * 1.6) this.slowFrames++;
     if (this.frames < 120) return;
     if (this.slowFrames / this.frames > 0.4 && this.quality > 0.6) {
       this.quality = Math.max(0.6, this.quality - 0.2);
