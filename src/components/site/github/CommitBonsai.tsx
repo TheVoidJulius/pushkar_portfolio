@@ -39,6 +39,8 @@ export interface CommitBonsaiProps {
   freshId?: string | null;
   /** Bump to play the watering-can animation. */
   pourKey?: number;
+  /** What one unit is called: "contribution" / "commits" for GitHub, "submission" / "solves" for LeetCode. */
+  unit?: { one: string; pads: string };
 }
 
 /* ─────────────────────────── data ─────────────────────────── */
@@ -250,7 +252,7 @@ export function seasonFor(date: Date): Season {
 
 /* ─────────────────────────── component ─────────────────────────── */
 
-export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, season = "auto", label, className = "", waterings, freshId, pourKey = 0, bloomTint }: CommitBonsaiProps) {
+export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, season = "auto", label, className = "", waterings, freshId, pourKey = 0, bloomTint, unit = { one: "contribution", pads: "commits" } }: CommitBonsaiProps) {
   const n = Math.max(8, Math.min(80, weeks));
   const data = useMemo(() => toWeeks(contributions, n), [contributions, n]);
   const tree = useMemo(() => grow(seed, n), [seed, n]);
@@ -534,7 +536,7 @@ export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, seaso
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`Bonsai grown from ${total} contributions over ${n} weeks. ${perfect} perfect weeks, longest streak ${st.longest} days.`}
+          aria-label={`Bonsai grown from ${total} ${unit.one}s over ${n} weeks. ${perfect} perfect weeks, longest streak ${st.longest} days.`}
           onPointerMove={onMove}
           onPointerDown={onMove}
           onPointerLeave={() => setHover(null)}
@@ -565,7 +567,8 @@ export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, seaso
             style={{ left: `${(ht.x / W) * 100}%`, top: `${(ht.y / H) * 100}%` }}
           >
             <div className="text-[12px] font-medium">
-              {hw.count} contribution{hw.count === 1 ? "" : "s"}
+              {hw.count} {unit.one}
+              {hw.count === 1 ? "" : "s"}
               {hw.perfect && <span className="ml-1.5 text-accent-text">· perfect week</span>}
             </div>
             <div className="font-mono text-[10px] tracking-[0.1em] text-ink-3 uppercase">
@@ -590,7 +593,7 @@ export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, seaso
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-ink-3">
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-[2px]" style={{ background: PAL[S].leaf[1] }} />
-          pad = commits
+          pad = {unit.pads}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-[2px]" style={{ background: PAL[S].bloom[1] }} />
@@ -598,7 +601,7 @@ export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, seaso
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-[2px]" style={{ background: BARK[1] }} />
-          bare = no commits
+          bare = no {unit.pads}
         </span>
         <span className="ml-auto">← past · now →</span>
       </div>

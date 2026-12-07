@@ -14,11 +14,11 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabin
 const subscribeNothing = () => () => {};
 
 /**
- * Mikuro's wardrobe beside the igloo: a little closet that opens a changing
+ * Mikuro's wardrobe beside the planet: a little closet that opens a changing
  * room with a live Mikuro and her outfits. The pick dresses every Mikuro on
  * the page and is remembered on this device.
  */
-export function ChangingRoom({ name = "Mikuro", dim = false }: { name?: string; dim?: boolean }) {
+export function ChangingRoom({ name = "Mikuro", className = "" }: { name?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
@@ -35,10 +35,7 @@ export function ChangingRoom({ name = "Mikuro", dim = false }: { name?: string; 
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-label={`Open ${name}'s wardrobe`}
-        // Sits above the snow-guestbook panel (bottom-right), with room for its picker to open upward
-        className={`group absolute right-4 bottom-[17rem] flex flex-col items-center gap-1 rounded-xl p-1.5 font-mono text-[10.5px] outline-none focus-visible:ring-2 focus-visible:ring-accent sm:right-8 sm:bottom-[19rem] sm:text-[11.5px] ${
-          dim ? "text-white/70 hover:text-white" : "text-[#20252d]/65 hover:text-[#20252d]"
-        }`}
+        className={`group flex flex-col items-center gap-1 rounded-xl p-1.5 font-mono text-[10.5px] text-ink-3 outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent sm:text-[11.5px] ${className}`}
       >
         <Closet />
         <span aria-hidden>wardrobe</span>
@@ -48,7 +45,7 @@ export function ChangingRoom({ name = "Mikuro", dim = false }: { name?: string; 
   );
 }
 
-/** A tiny snow-capped wooden wardrobe; the doors swing ajar on hover/focus. */
+/** A tiny wooden wardrobe; the doors swing ajar on hover/focus. */
 function Closet() {
   const door = "transition-transform duration-300 ease-out motion-reduce:transition-none";
   return (
@@ -72,8 +69,8 @@ function Closet() {
         <rect x="26.5" y="33" width="12.5" height="16" rx="1" fill="none" stroke="#6b4126" strokeWidth="0.8" />
         <circle cx="26.4" cy="32" r="1" fill="#f2d49b" />
       </g>
-      {/* snow on the roof, little feet */}
-      <path d="M2 9.5 C6 3, 14 6, 18 4.5 S30 3, 34 5 S44 4, 46 9.5 Z" fill="#f4f7fb" />
+      {/* a little crown moulding, little feet */}
+      <rect x="2" y="5" width="44" height="5" rx="2" fill="#8a5632" />
       <rect x="7" y="54" width="5" height="4" rx="1" fill="#5a341d" />
       <rect x="36" y="54" width="5" height="4" rx="1" fill="#5a341d" />
     </svg>

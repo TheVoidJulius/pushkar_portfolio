@@ -303,6 +303,41 @@ export class MomoRenderer {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+  /**
+   * The chrome glint: a soft band of light that sweeps across her every few
+   * seconds, whatever she wears. Drawn as one quad after her, blended by the
+   * canvas's own alpha (DstAlpha · src + dst), so it lights only her pixels
+   * and leaves the transparent background alone.
+   */
+  private glint = (() => {
+    const u = { uSweep: { value: -1 }, uDark: { value: 1 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: u,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.DstAlphaFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `varying vec2 vUv; uniform float uSweep; uniform float uDark;
+        void main() {
+          // a diagonal band, bright core and a soft halo, travelling left to right
+          float x = (vUv.x + (1.0 - vUv.y) * 0.55) * 0.66 - uSweep;
+          float core = exp(-x * x / 0.0009);
+          float halo = exp(-x * x / 0.012) * 0.35;
+          vec3 tint = mix(vec3(0.92, 0.95, 1.0), vec3(0.78, 0.86, 1.0), uDark);
+          gl_FragColor = vec4(tint * (core * 0.55 + halo * 0.3) * mix(0.75, 1.0, uDark), 1.0);
+        }`,
+    });
+    const scene = new THREE.Scene();
+    scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+    return { scene, u, cam: new THREE.Camera(), next: 2.5, at: -1 };
+  })();
   private root = new THREE.Group(); // flight lean, effects
   private head = new THREE.Group(); // the character
   private shell!: THREE.MeshPhysicalMaterial;
@@ -448,6 +483,7 @@ export class MomoRenderer {
     // before that would make the page wait on the GPU for up to seconds. The
     // reflections come first: her materials compile differently with them, and
     // compiling without them would mean a second, blocking compile later.
+    this.dark = Boolean(opts.dark); // boot() picks the reflections by it
     void this.boot(Boolean(opts.dark));
 
     // Prepare the other theme's reflections while idle, so toggling never hitches
@@ -474,7 +510,7 @@ export class MomoRenderer {
         o.visible = true;
       }
     });
-    const compiling = this.renderer.compileAsync(this.scene, this.camera);
+    const compiling = Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.renderer.compileAsync(this.glint.scene, this.glint.cam)]);
     for (const o of hidden) o.visible = false;
     await compiling.catch(() => {});
     this.compiled = true;
@@ -505,7 +541,7 @@ export class MomoRenderer {
     this.lastResize = now;
     this.bufferPx = target;
     this.renderer.setSize(target, target, false);
-    if (this.compiled) this.renderer.render(this.scene, this.camera); // resizing clears the canvas
+    if (this.compiled) this.draw(); // resizing clears the canvas
   }
 
   // ---------------------------------------------------------------------
@@ -1253,7 +1289,7 @@ export class MomoRenderer {
     this.wardrobe ??= new Wardrobe(this.head, this.shell);
     const compile = background ? (o: THREE.Object3D) => this.renderer.compileAsync(o, this.camera, this.scene) : null;
     this.wardrobe.wear(id, compile, () => {
-      if (this.compiled && !this.running) this.renderer.render(this.scene, this.camera);
+      if (this.compiled && !this.running) this.draw();
     });
   }
   /** A tap: she hops, squeezes her eyes shut for a moment and flicks her ears. */
@@ -1285,7 +1321,7 @@ export class MomoRenderer {
       const dt = Math.min(0.05, this.sinceRender);
       this.sinceRender = 0;
       this.update(dt);
-      if (this.compiled) this.renderer.render(this.scene, this.camera);
+      if (this.compiled) this.draw();
       this.watchPerformance(elapsed, calm);
     };
     this.offFrame = onFrame(loop, 11);
@@ -1316,13 +1352,41 @@ export class MomoRenderer {
   }
   renderOnce() {
     this.update(0.016);
-    if (this.compiled) this.renderer.render(this.scene, this.camera);
+    if (this.compiled) this.draw();
+  }
+
+  /** Her, then the chrome glint over her while one is sweeping. */
+  private draw() {
+    this.renderer.render(this.scene, this.camera);
+    const g = this.glint;
+    if (this.reduced || g.at < 0) return;
+    const p = (this.t - g.at) / 1.1; // one sweep: 1.1 s
+    if (p > 1) {
+      g.at = -1;
+      return;
+    }
+    g.u.uSweep.value = -0.25 + p * 1.25;
+    g.u.uDark.value = this.dark ? 1 : 0;
+    const auto = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.render(g.scene, g.cam);
+    this.renderer.autoClear = auto;
+  }
+
+  /** Sweeps the chrome glint across her now (also runs on its own every few seconds). */
+  glintNow() {
+    if (this.glint.at < 0) this.glint.at = this.t;
   }
   dispose() {
     this.disposed = true;
     clearTimeout(this.idleHandle);
     this.stop();
     this.unfollowOutfit();
+    this.glint.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    });
     this.wardrobe?.dispose();
     const textures = new Set<THREE.Texture>();
     this.scene.traverse((o) => {
@@ -1351,6 +1415,11 @@ export class MomoRenderer {
   // ---------------------------------------------------------------------
   private update(dt: number) {
     this.t += dt;
+    // A glint every 6–10 s
+    if (this.t > this.glint.next) {
+      this.glintNow();
+      this.glint.next = this.t + 6 + Math.random() * 4;
+    }
     const t = this.t;
     const e = this.expression;
     const p = POSES[e];

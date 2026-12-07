@@ -86,7 +86,7 @@ export function buildLines(c: PortfolioContent): Record<SectionId, MomoLineSpec>
       id: "contact",
       section: "contact",
       mood: "happy",
-      texts: [`That's the whole tour! Say hello to ${owner} below, and whatever you do, don't knock on my door.`],
+      texts: [`That's the whole tour! Say hello to ${owner} below, and launch a satellite around my planet on your way out.`],
     },
   };
 }
