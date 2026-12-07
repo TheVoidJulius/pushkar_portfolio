@@ -9,7 +9,8 @@ import { useVisitorCities, type VisitorCity } from "./useVisitorCities";
 const SIZE = 112; // css px
 const TILT = (20 * Math.PI) / 180; // look slightly down on the north
 const SPIN = 7; // degrees per second
-const FRAME_MS = 1000 / 30;
+// Every frame on a 60 Hz screen (a 112px canvas is cheap); capped on faster ones
+const FRAME_MS = 1000 / 75;
 const RAD = Math.PI / 180;
 
 const cssVar = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -56,7 +57,7 @@ export function VisitorMap() {
     quipped.current = assistant.showQuip({ id: "cats-cities", ...SOCIAL_LINES.catsCities });
   }, [cities, assistant]);
 
-  // Draw loop: 30fps, only while visible
+  // Draw loop: only while visible
   useEffect(() => {
     const cv = canvas.current;
     if (!active || !cv) return;

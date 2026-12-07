@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Home, Moon, Play, RotateCcw, Sun, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SECTION_LABELS, SECTIONS } from "@/lib/assistant/protocol";
 import { lockScroll, scrollToSection } from "@/lib/scroll";
 import { MusicButton } from "../music/MusicPlayer";
@@ -250,17 +250,32 @@ export function BottomChips() {
 }
 
 /** Rises a block into view once (subtle, quick). */
+/**
+ * Content that rises into place as it scrolls in. Where the browser supports
+ * scroll-driven animations the reveal is tied to the scroll position itself
+ * and runs off the main thread (see .reveal in globals.css); elsewhere a
+ * one-off fade starts when it comes into view.
+ */
 export function FadeUp({ children, delay = 0, className = "" }: { children: React.ReactNode; delay?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || CSS.supports("animation-timeline: view()")) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        el.classList.add("is-in");
+        io.disconnect();
+      },
+      { rootMargin: "0px 0px -10% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -10% 0px" }}
-      transition={{ duration: 0.7, delay, ease }}
-    >
+    <div ref={ref} className={`reveal ${className}`} style={{ "--rd": delay } as React.CSSProperties}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
+import { onFrame } from "@/lib/frame";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { useAssistant } from "../../momo/AssistantProvider";
 import { SOCIAL_LINES } from "./lines";
@@ -216,7 +217,6 @@ export function VisitorCats() {
     }
 
     /* animation loop (writes transforms straight to the DOM, no React renders) */
-    let raf = 0;
     let prev = performance.now();
     const place = (el: HTMLDivElement, x: number, y: number, face: number, pose: string) => {
       el.style.transform = `translate3d(${(x - 22).toFixed(1)}px,${(y - 36).toFixed(1)}px,0)`;
@@ -224,7 +224,6 @@ export function VisitorCats() {
       if (el.dataset.pose !== pose) el.dataset.pose = pose;
     };
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - prev) / 1000);
       prev = now;
       if (document.hidden) return;
@@ -274,11 +273,12 @@ export function VisitorCats() {
         }
       }
     };
-    raf = requestAnimationFrame(frame);
+    // After the smooth scroll each frame, so the cats stay glued to the page
+    const offFrame = onFrame(frame, 12);
 
     return () => {
       teardown = true;
-      cancelAnimationFrame(raf);
+      offFrame();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("scroll", onScroll);
