@@ -250,7 +250,7 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
             role="dialog"
             aria-modal="true"
             aria-label="Menu"
-            className="fixed inset-0 z-[70] bg-bg/90 backdrop-blur-xl"
+            className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-bg/90 backdrop-blur-xl"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.15 } }}
@@ -266,7 +266,10 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
             >
               <X className="size-[16px]" />
             </button>
-            <ul className="mx-auto mt-28 flex max-w-sm flex-col gap-1 px-6">
+            {/* Centred both ways; two columns on wide screens so it never runs off the bottom */}
+            <div className="flex min-h-full items-center justify-center px-6 pt-20 pb-10">
+            <div className="grid w-full max-w-sm gap-x-14 md:max-w-3xl md:grid-cols-[1.15fr_1fr] md:items-center">
+            <ul className="flex flex-col gap-1">
               {SECTIONS.map((id, i) => (
                 <motion.li key={id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * i, duration: 0.35, ease }}>
                   <button
@@ -287,7 +290,9 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
                   </button>
                 </motion.li>
               ))}
-              <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22, duration: 0.35, ease }} className="mt-4 flex flex-col gap-1 border-t border-line pt-4">
+            </ul>
+            <ul className="flex flex-col gap-1">
+              <motion.li initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22, duration: 0.35, ease }} className="mt-4 flex flex-col gap-1 border-t border-line pt-4 md:mt-0 md:border-t-0 md:pt-0">
                 {/* The optional sections, when they are on the page */}
                 {[
                   { id: "testimonials", label: "Testimonials" },
@@ -353,6 +358,8 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
                 </motion.li>
               )}
             </ul>
+            </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

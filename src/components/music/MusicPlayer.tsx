@@ -68,8 +68,36 @@ function Equaliser({ playing, className = "" }: { playing: boolean; className?: 
 // Panel
 // ---------------------------------------------------------------------------
 
+/** Where the visitor last left the panel (kept while the page is open). */
+const placed = { x: 0, y: 0 };
+
 function Panel() {
   const screen = useMusic((s) => s.screen);
+  const bounds = useRef<HTMLDivElement>(null);
+  const px = useMotionValue(placed.x);
+  const py = useMotionValue(placed.y);
+  // Mouse: drag it anywhere. Touch: sideways only, so it never fights the page scroll
+  const [fine, setFine] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia("(pointer: fine) and (min-width: 640px)");
+    const sync = () => setFine(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    // back home if a resize leaves it off screen
+    const fit = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (r && (r.right < 60 || r.left > innerWidth - 60 || r.top > innerHeight - 40 || r.bottom < 40)) {
+        px.set(0);
+        py.set(0);
+        placed.x = placed.y = 0;
+      }
+    };
+    addEventListener("resize", fit);
+    return () => {
+      mq.removeEventListener("change", sync);
+      removeEventListener("resize", fit);
+    };
+  }, [px, py]);
   const ref = useRef<HTMLDivElement>(null);
   const filterId = `lg-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
   const glass = useLiquidGlass(ref, filterId, { radius: 34, edge: 24, strength: 64 });
@@ -109,6 +137,29 @@ function Panel() {
   return (
     <>
       {glass.filter}
+      <div ref={bounds} aria-hidden className="pointer-events-none fixed inset-2 sm:inset-3" />
+      <motion.div
+        className="fixed right-2 bottom-2 left-2 z-[49] sm:right-auto sm:bottom-5 sm:left-5 sm:w-[452px]"
+        style={{ x: px, y: py }}
+        onPointerDown={startDrag}
+        drag={fine ? true : "x"}
+        dragControls={drag}
+        dragListener={false}
+        dragConstraints={fine ? bounds : { left: 0, right: 0 }}
+        dragElastic={fine ? 0.08 : { left: 0.85, right: 0.06 }}
+        dragTransition={{ power: 0.18, timeConstant: 180, bounceStiffness: 420, bounceDamping: 34 }}
+        onDrag={(_, info) => setNudge(fine ? info.velocity.x < -900 : info.offset.x < -70)}
+        onDragEnd={(_, info) => {
+          setNudge(false);
+          // a hard flick to the left tucks it away, as before
+          if (fine ? info.velocity.x < -1400 : info.offset.x < -90 || info.velocity.x < -480) {
+            placed.x = placed.y = 0;
+            music.dock();
+            return;
+          }
+          if (fine) requestAnimationFrame(() => ((placed.x = px.get()), (placed.y = py.get())));
+        }}
+      >
       <motion.div
         ref={ref}
         role="dialog"
@@ -117,24 +168,13 @@ function Panel() {
         tabIndex={-1}
         onKeyDown={onKeyDown}
         onPointerMove={trackSpecular}
-        onPointerDown={startDrag}
-        drag="x"
-        dragControls={drag}
-        dragListener={false}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={{ left: 0.85, right: 0.06 }}
-        onDrag={(_, info) => setNudge(info.offset.x < -70)}
-        onDragEnd={(_, info) => {
-          setNudge(false);
-          if (info.offset.x < -90 || info.velocity.x < -480) music.dock();
-        }}
         initial={reduce ? { opacity: 0 } : { opacity: 0, x: -40, y: 24, scale: 0.94 }}
         animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
         // Slides into the left edge, where the tab takes over
         exit={reduce ? { opacity: 0 } : { opacity: 0, x: -160, scaleX: 0.55, scaleY: 0.82, filter: "blur(6px)", transition: { duration: 0.32, ease: [0.5, 0, 0.75, 0] } }}
         transition={soft}
         style={{ transformOrigin: "left center", ...glass.style }}
-        className="liquid-glass fixed right-2 bottom-2 left-2 z-[49] cursor-grab touch-pan-y rounded-[34px] p-4 outline-none select-none active:cursor-grabbing sm:right-auto sm:bottom-5 sm:left-5 sm:w-[452px] sm:p-5"
+        className="liquid-glass relative cursor-grab touch-pan-y rounded-[34px] p-4 outline-none select-none active:cursor-grabbing sm:p-5"
       >
         {/* Grip on the left edge: drag it (or the panel) toward the side to tuck it away */}
         <span aria-hidden className={`music-grip ${nudge ? "music-grip-on" : ""}`} />
@@ -143,6 +183,7 @@ function Panel() {
             {screen === "list" ? <ListScreen key="list" /> : <TrackScreen key="track" />}
           </AnimatePresence>
         </LayoutGroup>
+      </motion.div>
       </motion.div>
     </>
   );
@@ -285,7 +326,7 @@ function NowPlayingStrip() {
   const playing = useMusic((s) => s.playing);
   const t = TRACKS[index];
   if (!started) {
-    return <p className="mt-1 pl-1 text-[13px] text-ink-3">Pick a record. Drag the panel to the side to tuck it away; the music keeps playing.</p>;
+    return <p className="mt-1 pl-1 text-[13px] text-ink-3">Pick a record. Drag the panel anywhere, or flick it left to tuck it away; the music keeps playing.</p>;
   }
   return (
     <div className="mt-1 flex items-center gap-3">

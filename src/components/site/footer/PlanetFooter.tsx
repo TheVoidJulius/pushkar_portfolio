@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { SCENE_LINES } from "@/lib/assistant/scenes";
+import { onFrame } from "@/lib/frame";
 import { scrollToSection } from "@/lib/scroll";
 import { useAssistant } from "../../momo/AssistantProvider";
 import { SOCIAL_LINES } from "../social/lines";
@@ -15,8 +16,10 @@ import { useSatellites } from "./useSatellites";
 import { VisitorCounter } from "./VisitorCounter";
 
 /**
- * The bottom of the site: a small rotating planet with its moon, and the
- * satellites visitors launch around it. Drag it to spin. The 3D scene is
+ * The bottom of the site: a rotating planet with its moon, and the
+ * satellites visitors launch around it. It arrives as a big hemisphere
+ * across the bottom of the screen; scroll on and the stage stays pinned
+ * while the camera pulls back into space. Drag it to spin. The 3D scene is
  * loaded only as you get close and sleeps whenever it is off screen.
  */
 export function PlanetFooter({ name, footerNote }: { name: string; footerNote: string }) {
@@ -25,6 +28,7 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
   const dark = theme === "dark";
   const sectionRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const runwayRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<PlanetScene | null>(null);
   const [near, setNear] = useState(false);
   const [ready, setReady] = useState(false);
@@ -40,16 +44,28 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
   useEffect(() => {
     const section = sectionRef.current;
     const host = hostRef.current;
-    if (!section || !host) return;
+    const runway = runwayRef.current;
+    if (!section || !host || !runway) return;
     let scene: PlanetScene | null = null;
+    let offZoom: (() => void) | null = null;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // 0 while the stage is still coming up, 1 once the runway is scrolled through
+    const zoom = () => {
+      if (reduced) return 1;
+      const r = runway.getBoundingClientRect();
+      const span = r.height - innerHeight;
+      return span > 0 ? Math.max(0, Math.min(1, -r.top / span)) : 1;
+    };
     let ro: ResizeObserver | null = null;
     let cancelled = false;
     let visible = false;
     let greeted = false;
     const mobile = matchMedia("(pointer: coarse)").matches || innerWidth < 640;
 
+    let started = false;
     const create = () => {
-      if (scene || cancelled) return;
+      if (started || cancelled) return;
+      started = true;
       setNear(true);
       void import("./PlanetScene")
         .then(({ PlanetScene }) => {
@@ -69,6 +85,7 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
           host.appendChild(scene.canvas);
           sceneRef.current = scene;
           const size = () => scene?.setSize(host.clientWidth, host.clientHeight);
+          scene.setZoom(zoom());
           size();
           ro = new ResizeObserver(size);
           ro.observe(host);
@@ -81,20 +98,28 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
         .catch(() => setFailed(true));
     };
 
-    // Paint the planet ahead of time, so it is spinning by the time you get there
-    const nearIO = new IntersectionObserver(([e]) => e?.isIntersecting && create(), { rootMargin: "900px 0px" });
+    // Paint the planet well ahead of time, in an idle moment, so shader compiles and
+    // texture uploads never land in the middle of a scroll
+    const idle = (fn: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 200));
+    const nearIO = new IntersectionObserver(([e]) => e?.isIntersecting && idle(create), { rootMargin: "3000px 0px" });
     nearIO.observe(section);
     const seenIO = new IntersectionObserver(
       ([e]) => {
         visible = Boolean(e?.isIntersecting);
         if (visible && !document.hidden) sceneRef.current?.start();
         else sceneRef.current?.stop();
-        if (visible && (e?.intersectionRatio ?? 0) >= 0.45 && !greeted) {
+        // follow the scroll (after Lenis, before the scene draws) only while in view
+        if (visible && !offZoom && !reduced) offZoom = onFrame(() => sceneRef.current?.setZoom(zoom()), 12);
+        else if (!visible && offZoom) {
+          offZoom();
+          offZoom = null;
+        }
+        if (visible && (e?.intersectionRect.height ?? 0) >= innerHeight * 0.45 && !greeted) {
           greeted = true;
           greet();
         }
       },
-      { threshold: [0, 0.45] },
+      { threshold: [0, 0.1, 0.2, 0.3] },
     );
     seenIO.observe(section);
     const onVis = () => (document.hidden ? sceneRef.current?.stop() : visible && sceneRef.current?.start());
@@ -116,6 +141,7 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
       cancelled = true;
       nearIO.disconnect();
       seenIO.disconnect();
+      offZoom?.();
       ro?.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       scene?.canvas.remove();
@@ -137,13 +163,15 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
   }, [ready, sats.mine]);
 
   return (
-    <section ref={sectionRef} aria-label="A small planet with its moon, and the satellites visitors have launched" className="relative isolate overflow-hidden">
+    <section ref={sectionRef} aria-label="A planet with its moon, and the satellites visitors have launched" className="relative isolate">
+      {/* The runway: extra scroll length while the stage stays pinned and the camera pulls back */}
+      <div ref={runwayRef} className="relative h-[190svh] motion-reduce:h-auto">
       <div
-        className="relative h-[70vh] min-h-[460px] w-full sm:h-[min(88vh,820px)] sm:min-h-[560px]"
+        className="sticky top-0 h-[100svh] min-h-[520px] w-full overflow-hidden"
         style={{
           background: dark
-            ? "radial-gradient(60% 55% at 50% 52%, #0e1730 0%, #070b16 55%, var(--bg) 100%)"
-            : "radial-gradient(60% 55% at 50% 52%, #e6eefa 0%, color-mix(in oklab, var(--bg) 70%, #dfe7f3) 55%, var(--bg) 100%)",
+            ? "radial-gradient(70% 60% at 50% 70%, #0e1730 0%, #070b16 55%, var(--bg) 100%)"
+            : "radial-gradient(70% 60% at 50% 70%, #e6eefa 0%, color-mix(in oklab, var(--bg) 70%, #dfe7f3) 55%, var(--bg) 100%)",
         }}
       >
         <div ref={hostRef} className="absolute inset-0" />
@@ -151,18 +179,19 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
         {!ready && !failed && <div className="pointer-events-none absolute top-1/2 left-1/2 size-[42vmin] max-h-[300px] max-w-[300px] -translate-1/2 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_35%,#4fa3d9,#1b4a8a_70%)] opacity-30" />}
 
         {/* HUD: tiny mono notes in the corners */}
-        <div className="pointer-events-none absolute top-6 left-4 font-mono text-[11px] leading-[1.6] text-ink-3 sm:top-10 sm:left-8 sm:text-[12px]">
+        <div className="pointer-events-none absolute top-20 left-4 font-mono text-[11px] leading-[1.6] text-ink-3 sm:top-24 sm:left-8 sm:text-[12px]">
           <p>{"// "}the bottom of the site</p>
           <p>
             <span className="text-ink-2 tabular-nums">{sats.total}</span> {sats.total === 1 ? "satellite" : "satellites"} in orbit
           </p>
         </div>
-        <div className="absolute top-4 right-4 sm:top-8 sm:right-8">
+        <div className="absolute top-20 right-4 sm:top-24 sm:right-8">
           <ChangingRoom name={mikuro} />
         </div>
         <p className="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 font-mono text-[11.5px] text-ink-3 sm:block">drag to spin</p>
 
         <LaunchPad launch={sats.launch} />
+      </div>
       </div>
 
       <div className="container-page grid items-end gap-6 pt-6 pb-10 text-[13.5px] text-ink-3 sm:grid-cols-[1fr_auto_1fr]">
@@ -219,7 +248,7 @@ function LaunchPad({ launch }: { launch: (kind: number, color: number) => Promis
   };
 
   return (
-    <div className="absolute bottom-5 left-4 z-10 sm:bottom-8 sm:left-8">
+    <div className="absolute bottom-20 left-4 z-10 sm:bottom-24 sm:left-8">
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

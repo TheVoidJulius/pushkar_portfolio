@@ -34,11 +34,32 @@ export function TestimonialCard({ t }: { t: Testimonial }) {
   );
 }
 
+const placeholder = (id: string, name: string, role: string, quote: string): Testimonial => ({
+  id,
+  name,
+  role,
+  quote,
+  avatar_url: null,
+  source_url: null,
+  source: "",
+  featured: false,
+  published: true,
+  sort_order: 0,
+});
+
+/** Stand-ins until real testimonials are published from /admin/testimonials (they vanish then). */
+const PLACEHOLDERS: Testimonial[] = [
+  placeholder("ph-1", "A hackathon teammate", "Slot open · HackIIITD, SIH, ForkIT", "Forty hours, one shared doc and too much chai. This card is saving a seat for what a teammate says about building with me."),
+  placeholder("ph-2", "Someone I've built for", "Slot open · client or collaborator", "Shipped it, then kept fixing the small things nobody asked about. That's the kind of line that will live here."),
+  placeholder("ph-3", "A fellow ambassador", "Slot open · Gemini / Microsoft programs", "Workshops, demos and late-night Discord calls. Their words go here once they've written them."),
+];
+
 /** Featured testimonials first; the rest open in place. */
 export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: number }) {
   const [all, setAll] = useState(false);
-  if (items.length === 0) return null;
-  const ordered = [...items.filter((t) => t.featured), ...items.filter((t) => !t.featured)];
+  const sample = items.length === 0;
+  const list = sample ? PLACEHOLDERS : items;
+  const ordered = [...list.filter((t) => t.featured), ...list.filter((t) => !t.featured)];
   const shown = all ? ordered : ordered.slice(0, 6);
 
   return (
@@ -47,13 +68,24 @@ export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: numbe
         <h2 id="testimonials-title">
           <SectionPill n={n}>What people said</SectionPill>
         </h2>
+        {sample && (
+          <p className="max-w-md text-[14.5px] text-ink-3">
+            These seats are still empty. Worked with me?{" "}
+            <a href="#contact" className="text-ink underline-offset-4 hover:underline">
+              Send me a line
+            </a>{" "}
+            and it goes up here.
+          </p>
+        )}
       </FadeUp>
       {/* Masonry via CSS columns: quotes of any length pack neatly */}
       <ul className="mx-auto mt-14 max-w-5xl gap-3 [column-fill:_balance] sm:columns-2 lg:columns-3">
         {shown.map((t, i) => (
           <li key={t.id} className="mb-3 break-inside-avoid">
             <FadeUp delay={(i % 3) * 0.06}>
-              <TestimonialCard t={t} />
+              <div className={sample ? "opacity-70 [&_figure]:border [&_figure]:border-dashed [&_figure]:border-line" : undefined}>
+                <TestimonialCard t={t} />
+              </div>
             </FadeUp>
           </li>
         ))}

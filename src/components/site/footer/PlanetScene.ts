@@ -457,6 +457,10 @@ export class PlanetScene {
   private target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: true });
   private post = pixelPass(this.target);
   private acc = 0;
+  // scroll zoom: 0 = a big hemisphere filling the bottom half, 1 = the whole planet and the moon's orbit
+  private zoom = 0;
+  private zoomDirty = false;
+  private satScale = 1;
   // drag to spin
   private yaw = -2.25; // opens over India
   private pitch = 0.18;
@@ -577,16 +581,40 @@ export class PlanetScene {
     this.target.setSize(tw, th);
     this.post.mat.uniforms.uRes.value.set(tw, th);
     this.camera.aspect = w / h;
-    // fit the moon's orbit: across on phones, up and down on wide screens
-    const half = Math.tan((this.camera.fov * Math.PI) / 360);
-    const needX = (MOON_ORBIT + 0.55) / (half * this.camera.aspect);
-    const needY = 2.6 / half;
-    const d = Math.max(needX, needY);
-    this.camera.position.set(0, d * 0.055, d);
-    this.camera.lookAt(0, -0.05, 0);
     this.camera.updateProjectionMatrix();
+    this.frameCamera();
     this.dirty = true;
     this.render();
+  }
+
+  /** How far the visitor has scrolled into the footer: 0 shows a big hemisphere, 1 the whole system. */
+  setZoom(p: number) {
+    const z = Math.max(0, Math.min(1, p));
+    if (Math.abs(z - this.zoom) < 1e-4) return;
+    this.zoom = z;
+    this.frameCamera();
+    this.dirty = true;
+    this.zoomDirty = true;
+    if (!this.off) this.render();
+  }
+
+  private frameCamera() {
+    const half = Math.tan((this.camera.fov * Math.PI) / 360);
+    const tanH = half * this.camera.aspect;
+    // far: the moon's orbit fits, across on phones and up and down on wide screens
+    const dFit = Math.max((MOON_ORBIT + 0.55) / tanH, 2.6 / half);
+    // near: a planet a little wider than the screen, its horizon across the middle
+    const rT = Math.max(1.3 * tanH, 0.6 * half);
+    const dNear = Math.sqrt(R * R + (R / rT) ** 2);
+    const z = this.zoom;
+    const e = z < 0.5 ? 4 * z * z * z : 1 - Math.pow(-2 * z + 2, 3) / 2;
+    const d = dNear * Math.pow(dFit / dNear, e);
+    const tilt = (1 - e) * (Math.asin(R / dNear) + Math.atan(0.04 * half));
+    this.camera.position.set(0, d * 0.055 * e, d);
+    this.camera.lookAt(0, -0.05 * e, 0);
+    this.camera.rotateX(tilt);
+    // satellites keep about the same size on screen as the camera closes in
+    this.satScale = Math.pow(d / dFit, 0.85);
   }
 
   setTheme(dark: boolean) {
@@ -657,7 +685,7 @@ export class PlanetScene {
     const still = this.reduced;
     // a flipbook: the world moves in steps (smoothly only while you drag it)
     this.acc += dt;
-    if (!this.drag && this.acc < STEP) return;
+    if (!this.drag && !this.zoomDirty && this.acc < STEP) return;
     const step = this.drag ? this.acc : STEP * Math.floor(this.acc / STEP);
     this.acc -= step;
     if (!still) this.t += step;
@@ -700,6 +728,7 @@ export class PlanetScene {
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.post.scene, this.post.cam);
     this.dirty = false;
+    this.zoomDirty = false;
   }
 
   private placeSatellites(t: number) {
@@ -718,7 +747,8 @@ export class PlanetScene {
       if (k < 1) v.lerp(up, 1 - k).normalize();
       x.crossVectors(up, v).normalize();
       v.crossVectors(x, up).normalize();
-      const big = s.id === this.mine ? 2.1 : 1.6; // a little larger than life, so they read at footer size
+      // small, so a crowded sky still leaves the planet in view
+      const big = (s.id === this.mine ? 1.3 : 0.8) * this.satScale;
       m.makeBasis(x, up, v).scale(scale.setScalar(big)).setPosition(p);
       const mesh = this.crafts[s.kind];
       if (mesh) mesh.setMatrixAt(idx[s.kind]++, m);
