@@ -1,5 +1,8 @@
 import * as THREE from "three";
 
+const idle = () =>
+  new Promise<void>((res) => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => res(), { timeout: 300 }) : setTimeout(res, 16)));
+
 /**
  * The warp carousel: a ring of project cards that turns in 3D. Side cards
  * spin round to show their mirrored backs, and a wide-angle lens pass
@@ -232,14 +235,21 @@ export class WarpRenderer {
     this.kick();
     if (!this.compiled && !this.compiling) {
       this.compiling = true;
-      // Shaders compile in the background (KHR_parallel_shader_compile); drawing
-    // before that would make the page wait on the GPU for up to seconds.
-      void Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.renderer.compileAsync(this.postScene, this.postCamera)])
-        .catch(() => {})
-        .then(() => {
-          this.compiled = true;
-          if (!this.disposed) this.render();
-        });
+      const textures = this.cards.map((c) => c.texture);
+      void (async () => {
+        // Shaders compile in the background (KHR_parallel_shader_compile); drawing
+        // before that would make the page wait on the GPU for up to seconds.
+        await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.renderer.compileAsync(this.postScene, this.postCamera)]).catch(() => {});
+        // Each card is a large canvas plus mipmaps: uploading them all in the first
+        // frame froze the page as Projects scrolled in. One per idle moment instead.
+        for (const t of textures) {
+          if (this.disposed) return;
+          await idle();
+          this.renderer.initTexture(t);
+        }
+        this.compiled = true;
+        if (!this.disposed) this.render();
+      })();
     }
   }
 

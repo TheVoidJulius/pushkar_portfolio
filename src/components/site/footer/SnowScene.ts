@@ -1427,7 +1427,7 @@ roughnessFactor = mix(roughnessFactor, 0.12 + grain * 0.1, uWet);`,
   warm() {
     this.update(0);
     return this.sculpt()
-      .then(() => (this.disposed ? undefined : this.renderer.compileAsync(this.scene, this.camera)))
+      .then(() => (this.disposed ? undefined : this.compileEverything()))
       .catch(() => undefined)
       .then(() => {
         if (this.disposed) return;
@@ -1438,6 +1438,25 @@ roughnessFactor = mix(roughnessFactor, 0.12 + grain * 0.1, uWet);`,
   }
   private warmed = false;
   private pendingStart = false;
+
+  /**
+   * three.js only compiles what is visible, and the weather keeps some pieces
+   * hidden (sleet, drips, puddle, stars...) until it needs them; each one then
+   * compiled on the spot and froze the page. Show everything just for the
+   * background compile.
+   */
+  private compileEverything() {
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    const done = this.renderer.compileAsync(this.scene, this.camera);
+    for (const o of hidden) o.visible = false;
+    return done;
+  }
 
   setTheme(dark: boolean) {
     this.dark = dark;

@@ -2,27 +2,27 @@
 
 import Lenis from "lenis";
 import { useEffect } from "react";
+import { onFrame } from "@/lib/frame";
 import { setLenis } from "@/lib/scroll";
 
 /** Lenis smooth scrolling (disabled for reduced-motion users). */
 export function SmoothScroll() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+    // lerp instead of a fixed duration: it follows the wheel continuously, so
+    // fast flicks feel responsive and slow scrolls stay soft
+    const lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.95, smoothWheel: true, autoRaf: false });
     setLenis(lenis);
-    let raf = 0;
-    const loop = (t: number) => {
-      lenis.raf(t);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
+    // First on the shared frame clock, so everything that follows the page
+    // reads this frame's scroll position
+    const off = onFrame((t) => lenis.raf(t), 0);
     // honour an initial #hash
     if (location.hash) {
       const el = document.querySelector(location.hash);
       if (el) setTimeout(() => lenis.scrollTo(el as HTMLElement, { offset: -80, immediate: true }), 50);
     }
     return () => {
-      cancelAnimationFrame(raf);
+      off();
       lenis.destroy();
       setLenis(null);
     };

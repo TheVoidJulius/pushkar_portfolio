@@ -148,7 +148,9 @@ const surfZ = (x: number, y: number) => SZ * Math.sqrt(Math.max(0, 1 - (x / SX) 
 const FA = 0.86; // half width
 const FB = 0.66; // half height
 const FY = -0.05; // centre height
-const FACE_PX = 1024;
+// Her face never covers more than ~400 device px (the canvas tops out at 640),
+// and a 1024 texture cost a 4 MB GPU upload on every expression change
+const FACE_PX = 640;
 // Feature layout on the face, in world units from the plate's centre
 const EYE_X = 0.33;
 const EYE_Y = 0.03;
@@ -332,6 +334,8 @@ export class MomoRenderer {
 
   private envTargets: Partial<Record<"dark" | "light", THREE.WebGLRenderTarget>> = {};
   private pmrem: THREE.PMREMGenerator;
+  private pmremWarm = false;
+  private envBuilds: Partial<Record<"dark" | "light", Promise<THREE.WebGLRenderTarget>>> = {};
   private dark = true;
   private compiled = false;
   private mug!: THREE.Group;
@@ -340,6 +344,8 @@ export class MomoRenderer {
   private quality = 1;
   private displayPx = 320;
   private lastResize = 0;
+  private sizeChangedAt = 0;
+  private glowWasLit = true;
   private slowFrames = 0;
   private frames = 0;
   private sinceRender = 0;
@@ -436,23 +442,40 @@ export class MomoRenderer {
     this.unfollowOutfit = onOutfitChange((id) => this.setOutfit(id));
 
     // Shaders compile in the background (KHR_parallel_shader_compile); drawing
-    // before that would make the page wait on the GPU for up to seconds.
-    void this.renderer
-      .compileAsync(this.scene, this.camera)
-      .catch(() => {})
-      .then(() => {
-        this.compiled = true;
-        if (!this.running) this.renderOnce();
-      });
+    // before that would make the page wait on the GPU for up to seconds. The
+    // reflections come first: her materials compile differently with them, and
+    // compiling without them would mean a second, blocking compile later.
+    void this.boot(Boolean(opts.dark));
 
     // Prepare the other theme's reflections while idle, so toggling never hitches
     const prepare = () => {
-      if (!this.disposed) this.envFor(!opts.dark);
+      if (!this.disposed) void this.envFor(!opts.dark).catch(() => null);
     };
     this.idleHandle = window.setTimeout(() => {
       if (typeof requestIdleCallback === "function") requestIdleCallback(prepare, { timeout: 2000 });
       else prepare();
     }, 1500);
+  }
+
+  private async boot(dark: boolean) {
+    await this.envFor(dark).catch(() => null);
+    if (this.disposed) return;
+    const env = this.envTargets[this.dark ? "dark" : "light"];
+    if (env) this.scene.environment = env.texture;
+    // Hidden pieces (effects, the mug) are compiled too: three skips invisible
+    // objects, and each would otherwise compile on the spot the first time it shows
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    const compiling = this.renderer.compileAsync(this.scene, this.camera);
+    for (const o of hidden) o.visible = false;
+    await compiling.catch(() => {});
+    this.compiled = true;
+    if (!this.running && !this.disposed) this.renderOnce();
   }
 
   private targetBuffer() {
@@ -462,11 +485,14 @@ export class MomoRenderer {
 
   /** Renders only as many pixels as the cat occupies on screen. */
   setDisplaySize(cssPx: number) {
-    this.displayPx = cssPx;
     const now = performance.now();
-    if (now - this.lastResize < 400) return;
+    if (Math.abs(cssPx - this.displayPx) > 0.5) this.sizeChangedAt = now;
+    this.displayPx = cssPx;
+    // Resizing reallocates the drawing buffer (a stall), so wait until she has
+    // finished growing or shrinking: in flight, CSS scaling covers the gap
+    if (now - this.sizeChangedAt < 220 || now - this.lastResize < 400) return;
     const target = this.targetBuffer();
-    if (Math.abs(target - this.bufferPx) < 32) return;
+    if (Math.abs(target - this.bufferPx) < 64) return;
     this.lastResize = now;
     this.bufferPx = target;
     this.renderer.setSize(target, target, false);
@@ -773,7 +799,8 @@ export class MomoRenderer {
     const oR = clamp(Math.min(f.open - f.asym, 1 - this.blinkR), 0, 1);
     const led = this.ledBlink > 0.5 ? 1 : 0;
     const vals = [oL, oR, f.arc, f.squeeze, f.eyeScale, f.brow, f.w, f.mouth, f.round, f.blush, f.visor, f.gx, f.gy];
-    const key = vals.map((v) => Math.round(v * 200)).join(",") + (f.visor > 0.01 ? `|${led}|${Math.round(this.t * 6) % 12}` : "");
+    // Steps finer than ~1/90 are invisible at this size but cost a full redraw + upload
+    const key = vals.map((v) => Math.round(v * 90)).join(",") + (f.visor > 0.01 ? `|${led}|${Math.round(this.t * 6) % 12}` : "");
     if (key === this.faceKey) return;
     this.faceKey = key;
 
@@ -848,7 +875,9 @@ export class MomoRenderer {
       this.drawVisor(g, gg, led);
     }
     this.faceTex.needsUpdate = true;
-    this.glowTex.needsUpdate = true;
+    // The glow map is plain black unless the visor is on: upload it only then
+    if (this.glowLit || this.glowWasLit) this.glowTex.needsUpdate = true;
+    this.glowWasLit = this.glowLit;
   }
 
   private drawEye(g: CanvasRenderingContext2D, side: 1 | -1, o: number, ink: string) {
@@ -1050,19 +1079,38 @@ export class MomoRenderer {
     }
   }
 
-  /** Reflections for a theme, built once and reused. */
-  private envFor(dark: boolean) {
+  /** Reflections for a theme, built once (in the background) and reused. */
+  private envFor(dark: boolean): Promise<THREE.WebGLRenderTarget> {
     const id = dark ? "dark" : "light";
     const cached = this.envTargets[id];
-    if (cached) return cached;
-    const target = this.buildEnv(dark);
-    this.envTargets[id] = target;
-    return target;
+    if (cached) return Promise.resolve(cached);
+    let p = this.envBuilds[id];
+    if (!p) {
+      p = this.buildEnv(dark).then((t) => {
+        if (this.disposed) {
+          t.dispose();
+          throw new Error("disposed");
+        }
+        this.envTargets[id] = t;
+        return t;
+      });
+      this.envBuilds[id] = p;
+    }
+    return p;
   }
 
   setTheme(dark: boolean) {
     this.dark = dark;
-    this.scene.environment = this.envFor(dark).texture;
+    const ready = this.envTargets[dark ? "dark" : "light"];
+    if (ready) this.scene.environment = ready.texture;
+    else
+      void this.envFor(dark)
+        .then((t) => {
+          if (this.dark !== dark) return;
+          this.scene.environment = t.texture;
+          this.renderOnce();
+        })
+        .catch(() => {});
     this.renderer.toneMappingExposure = dark ? 1.22 : 1.04;
     this.rim.value.set(dark ? "#3550ff" : "#6f86ff").multiplyScalar(dark ? 0.55 : 0.28);
     this.pool.material.opacity = dark ? 0.5 : 0.22;
@@ -1075,8 +1123,47 @@ export class MomoRenderer {
     this.renderOnce();
   }
 
+  /**
+   * Compiles the PMREM generator's internal shaders without blocking: left to
+   * itself, fromScene() links them synchronously, which froze the page for
+   * over a second on load. Same programs, same renderer state as fromScene
+   * will use (an offscreen half-float target: no tone mapping, linear output).
+   */
+  private warmPmrem(envScene: THREE.Scene) {
+    type PmremInternals = {
+      _setSize(n: number): void;
+      _allocateTargets(): THREE.WebGLRenderTarget;
+      _blurMaterial: THREE.Material | null;
+      _ggxMaterial?: THREE.Material | null;
+    };
+    const pm = this.pmrem as unknown as PmremInternals;
+    const warm = new THREE.Scene();
+    const geo = new THREE.BufferGeometry();
+    if (!this.pmremWarm) {
+      try {
+        pm._setSize(256); // fromScene's default size
+        pm._allocateTargets().dispose();
+        for (const m of [pm._blurMaterial, pm._ggxMaterial]) if (m) warm.add(new THREE.Mesh(geo, m));
+      } catch {
+        // three changed its internals: fromScene compiles them itself, as before
+      }
+      // the background box fromScene draws behind the scene
+      warm.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false })));
+    }
+    envScene.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) warm.add(new THREE.Mesh(geo, (o as THREE.Mesh).material));
+    });
+    const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, depthBuffer: false });
+    const prev = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(rt);
+    const done = this.renderer.compileAsync(warm, this.camera);
+    this.renderer.setRenderTarget(prev);
+    this.pmremWarm = true;
+    return done.catch(() => {}).finally(() => rt.dispose());
+  }
+
   /** Night studio: a big soft key light, cool fills and a blue rim behind. */
-  private buildEnv(dark: boolean) {
+  private async buildEnv(dark: boolean) {
     const env = new THREE.Scene();
     env.add(
       new THREE.Mesh(
@@ -1106,6 +1193,7 @@ export class MomoRenderer {
         }),
       ),
     );
+    await this.warmPmrem(env);
     const target = this.pmrem.fromScene(env, 0.04);
     env.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -1182,7 +1270,8 @@ export class MomoRenderer {
       this.sinceRender += elapsed;
       // Small and calm in the corner? 30 fps is indistinguishable and halves GPU use
       const calm = this.displayPx < 130 && !this.talking && Math.abs(this.velocity[0]) + Math.abs(this.velocity[1]) < 20;
-      if (calm && this.sinceRender < 1 / 31) return;
+      // (She used to drop to 30 fps here when small; it read as choppy, and a
+      // canvas this size costs next to nothing at full rate)
       const dt = Math.min(0.05, this.sinceRender);
       this.sinceRender = 0;
       this.update(dt);

@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { onFrame } from "@/lib/frame";
 import { useTheme } from "../site/ThemeToggle";
 import { useAssistant } from "./AssistantProvider";
 import type { MomoRenderer } from "./three/MomoRenderer";
@@ -81,8 +82,8 @@ export function MomoFlight() {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pos = { x: -1, y: -1, s: 64, vx: 0, vy: 0, o: 1 };
     let pointer: [number, number] | null = null;
-    let raf = 0;
     let last = performance.now();
+    let lastScroll = window.scrollY;
     let lastTransform = "";
     const onMove = (e: PointerEvent) => (pointer = [e.clientX, e.clientY]);
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -107,12 +108,17 @@ export function MomoFlight() {
     };
 
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
+      const sy = window.scrollY;
+      const scrolled = sy - lastScroll;
+      lastScroll = sy;
       let target = rectOf(live.current.anchor);
       // If the spot has scrolled away, wait politely in the corner
       if (target && (target.bottom < 0 || target.top > innerHeight)) target = null;
+      // Perched on the page, she moves with it exactly (the spring is only for
+      // flying between spots), or she trails behind the text while scrolling
+      if (target && pos.x >= 0) pos.y -= scrolled;
       // An anchor can fade Mikuro out (e.g. she has gone inside the snow house)
       const fadeTo = target ? Number(found.get(live.current.anchor)?.dataset.momoOpacity ?? 1) : 1;
       target ??= rectOf("dock");
@@ -170,9 +176,10 @@ export function MomoFlight() {
         }
       }
     };
-    raf = requestAnimationFrame(tick);
+    // Runs after the smooth scroll has moved the page this frame (see lib/frame)
+    const off = onFrame(tick, 10);
     return () => {
-      cancelAnimationFrame(raf);
+      off();
       window.removeEventListener("pointermove", onMove);
     };
   }, [lookRef]);
