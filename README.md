@@ -1,12 +1,12 @@
 <div align="center">
 
-<a href="https://pushkar-portfolio-topaz.vercel.app"><img src="docs/readme/poster.png" alt="Pushkar Panwar, Full-Stack and Applied AI Developer: a poster of the portfolio with its pixel-art planet and Mikuro the chrome cat" width="100%" /></a>
+<a href="https://pushkarpanwar.vercel.app"><img src="docs/readme/poster.jpg" alt="Pushkar Panwar: a pixel-art angel statue on a flowered hill under big white clouds" width="100%" /></a>
 
 **Sketching my way with code: I build things that listen, read and talk back.**
 
 AI student · pre-founder · hackathon regular · New Delhi 🇮🇳
 
-### [🌐 Step inside the live site →](https://pushkar-portfolio-topaz.vercel.app)
+### [🌐 Step inside the live site →](https://pushkarpanwar.vercel.app)
 
 [GitHub](https://github.com/TheVoidJulius) · [LinkedIn](https://www.linkedin.com/in/pushkar-panwar-1b7690381) · [LeetCode](https://leetcode.com/u/pushkar02panwar/) · [X](https://x.com/Pushkar3lg) · [Instagram](https://www.instagram.com/fwpushkar)
 
