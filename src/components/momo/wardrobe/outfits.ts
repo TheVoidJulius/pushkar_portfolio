@@ -7,7 +7,7 @@
  */
 
 export const OUTFITS = [
-  { id: "chrome", name: "Chrome", blurb: "The classic liquid-chrome coat.", swatch: ["#f4f6fa", "#9aa3b2"] },
+  { id: "chrome", name: "Chrome", blurb: "Pearl shell and starlit headphones.", swatch: ["#eceef8", "#5b7cff"] },
   { id: "winter", name: "Winter", blurb: "Knit beanie and a striped scarf.", swatch: ["#d8343f", "#f3e6cf"] },
   { id: "hacker", name: "Hacker", blurb: "Matte black hoodie, neon-green glow.", swatch: ["#1b1d22", "#39ff88"] },
   { id: "royal", name: "Royal", blurb: "Polished gold and a velvet bow tie.", swatch: ["#f5c04a", "#b3122e"] },

@@ -3,12 +3,17 @@ import { onOutfitChange, readOutfit, type OutfitId } from "../wardrobe/outfits";
 import { Wardrobe } from "../wardrobe/rig";
 
 /**
- * Mikuro — a procedurally modelled liquid-chrome cat rendered with Three.js.
- * No external model files: everything is built from geometry so it loads
- * instantly and can be animated per-feature (lids, ears, iris, mouth).
+ * Mikuro: a pearl-white mochi cat with a chrome-rimmed face screen, glowing
+ * ears and starlit headphones, rendered with Three.js. Everything is built
+ * from geometry (no model files), so it loads instantly.
  *
- * All motion goes through frame-rate independent damping, so it stays
- * smooth on 60 Hz, 120 Hz and slow devices alike.
+ * "2D face + 3D presence": the body, ears and headphones are real 3D, while
+ * the face is drawn every frame onto a canvas that is wrapped onto the curved
+ * face plate. That makes the face as expressive as a cartoon (squeezed > <
+ * eyes, ^ ^ smiles, an LED visor) while the shell catches real reflections.
+ *
+ * All motion goes through frame-rate independent damping and springs, so it
+ * stays smooth on 60 Hz, 120 Hz and slow devices alike.
  */
 
 export const EXPRESSIONS = [
@@ -31,94 +36,89 @@ export const EXPRESSIONS = [
 ] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
+type Fx = "bang" | "question" | "zzz" | "sparkle";
+
 type Pose = {
-  lidUp: number; // 0 open → 1 closed
-  lidLow: number; // 0 open → 1 raised (smile squint)
+  // face (drawn)
+  open: number; // eyes: 1 open → 0 closed
+  arc: number; // shape of closed eyes: +1 happy ^, −1 sleepy ‿
+  squeeze: number; // > < eyes
   eyeScale: number;
-  tilt: number; // head roll (rad)
-  pitch: number; // head nod (rad)
-  earSpread: number; // + outward
-  earFold: number; // + folded back
-  earAsym: number; // left/right difference (confused/curious)
-  iris: string;
-  glow: number;
+  asym: number; // right eye squints (confused)
+  brow: number; // angry brows
+  w: number; // the ω mouth
+  mouth: number; // open mouth
+  round: number; // 0 wide D smile → 1 round o
   blush: number;
+  visor: number; // LED shades
   gaze?: [number, number];
-  pupil: number; // pupil width
-  bob: number; // bounce impulse
-  sway: number; // idle sway amount
+  // body
+  tilt: number;
+  pitch: number;
+  earSpread: number;
+  earFold: number;
+  earAsym: number;
+  glow: number; // headphones + ears
+  ring: string; // headphone light colour
+  bob: number; // bounce impulse on entering
+  sway: number;
+  hop: number; // keeps hopping (excited)
+  fx: Fx[];
 };
+
+const BASE: Pose = {
+  open: 1,
+  arc: 1,
+  squeeze: 0,
+  eyeScale: 1,
+  asym: 0,
+  brow: 0,
+  w: 1,
+  mouth: 0,
+  round: 0,
+  blush: 0.2,
+  visor: 0,
+  tilt: 0,
+  pitch: 0,
+  earSpread: 0,
+  earFold: 0,
+  earAsym: 0,
+  glow: 1,
+  ring: "#5b7cff",
+  bob: 0,
+  sway: 1,
+  hop: 0,
+  fx: [],
+};
+const pose = (p: Partial<Pose>): Pose => ({ ...BASE, ...p });
 
 const POSES: Record<Expression, Pose> = {
-  idle: { lidUp: 0.12, lidLow: 0.05, eyeScale: 1, tilt: 0, pitch: 0, earSpread: 0, earFold: 0, earAsym: 0, iris: "#ffb547", glow: 1, blush: 0.15, pupil: 1, bob: 0, sway: 1 },
-  blinking: { lidUp: 0.12, lidLow: 0.05, eyeScale: 1, tilt: 0, pitch: 0, earSpread: 0, earFold: 0, earAsym: 0, iris: "#ffb547", glow: 1, blush: 0.15, pupil: 1, bob: 0, sway: 1 },
-  happy: { lidUp: 0.42, lidLow: 0.55, eyeScale: 1, tilt: -0.08, pitch: -0.05, earSpread: 0.05, earFold: 0.05, earAsym: 0, iris: "#ff8fb1", glow: 1.2, blush: 0.75, pupil: 1.1, bob: 0.4, sway: 1.2 },
-  excited: { lidUp: 0.0, lidLow: 0.18, eyeScale: 1.1, tilt: 0, pitch: -0.08, earSpread: -0.12, earFold: -0.15, earAsym: 0, iris: "#ff6a3d", glow: 1.8, blush: 0.65, pupil: 1.35, bob: 1, sway: 1.4 },
-  curious: { lidUp: 0.05, lidLow: 0.02, eyeScale: 1.08, tilt: 0.24, pitch: -0.03, earSpread: -0.05, earFold: -0.1, earAsym: 0.18, iris: "#8ea2ff", glow: 1.3, blush: 0.2, pupil: 1.25, bob: 0.2, sway: 0.8 },
-  thinking: { lidUp: 0.38, lidLow: 0.1, eyeScale: 0.96, tilt: -0.16, pitch: -0.1, earSpread: 0.08, earFold: 0.05, earAsym: -0.08, iris: "#6ee7ff", glow: 1.1, blush: 0.1, gaze: [-0.7, 0.8], pupil: 0.8, bob: 0, sway: 0.5 },
-  confused: { lidUp: 0.22, lidLow: 0.05, eyeScale: 1, tilt: 0.3, pitch: 0, earSpread: 0.2, earFold: 0.25, earAsym: 0.4, iris: "#ffd84d", glow: 1, blush: 0.1, gaze: [0.4, 0.2], pupil: 0.7, bob: 0, sway: 0.6 },
-  surprised: { lidUp: 0, lidLow: 0, eyeScale: 1.18, tilt: 0, pitch: 0.05, earSpread: -0.2, earFold: -0.3, earAsym: 0, iris: "#ffffff", glow: 2, blush: 0.2, pupil: 0.55, bob: 1.2, sway: 0.4 },
-  sleeping: { lidUp: 1, lidLow: 0.25, eyeScale: 1, tilt: -0.14, pitch: 0.16, earSpread: 0.3, earFold: 0.4, earAsym: 0, iris: "#ffb547", glow: 0, blush: 0.3, pupil: 1, bob: 0, sway: 0.35 },
-  talking: { lidUp: 0.1, lidLow: 0.08, eyeScale: 1.02, tilt: 0, pitch: 0, earSpread: -0.04, earFold: -0.05, earAsym: 0, iris: "#ffb547", glow: 1.3, blush: 0.35, pupil: 1.1, bob: 0, sway: 1 },
-  listening: { lidUp: 0.04, lidLow: 0.02, eyeScale: 1.06, tilt: 0.12, pitch: -0.02, earSpread: -0.22, earFold: -0.25, earAsym: 0, iris: "#5eead4", glow: 1.6, blush: 0.25, gaze: [0, 0], pupil: 1.3, bob: 0, sway: 0.6 },
-  coffee: { lidUp: 0.46, lidLow: 0.22, eyeScale: 0.98, tilt: -0.07, pitch: 0.05, earSpread: 0.1, earFold: 0.1, earAsym: 0.05, iris: "#ffb547", glow: 0.9, blush: 0.4, gaze: [0.45, 0.55], pupil: 0.95, bob: 0, sway: 0.5 },
-  yawning: { lidUp: 0.84, lidLow: 0.34, eyeScale: 0.96, tilt: 0.1, pitch: -0.2, earSpread: 0.16, earFold: 0.3, earAsym: 0, iris: "#ffb547", glow: 0.6, blush: 0.3, pupil: 0.9, bob: 0, sway: 0.3 },
-  stretching: { lidUp: 0.72, lidLow: 0.42, eyeScale: 1, tilt: -0.05, pitch: -0.14, earSpread: -0.16, earFold: -0.22, earAsym: 0, iris: "#ffb547", glow: 0.9, blush: 0.4, pupil: 1, bob: 0.3, sway: 0.2 },
-  angry: { lidUp: 0.34, lidLow: 0.32, eyeScale: 1.04, tilt: 0, pitch: 0.12, earSpread: 0.42, earFold: 0.6, earAsym: 0, iris: "#ff3b30", glow: 2.3, blush: 0.85, pupil: 0.42, bob: 0.9, sway: 0.2 },
-  smug: { lidUp: 0.42, lidLow: 0.2, eyeScale: 1, tilt: 0.13, pitch: -0.04, earSpread: 0.04, earFold: 0, earAsym: 0.1, iris: "#c9a2ff", glow: 1.2, blush: 0.3, gaze: [0.7, -0.1], pupil: 0.85, bob: 0.1, sway: 0.7 },
+  idle: pose({}),
+  blinking: pose({}),
+  happy: pose({ open: 0, arc: 1, w: 0, mouth: 0.55, blush: 0.85, tilt: -0.08, pitch: -0.05, glow: 1.3, ring: "#8b7dff", bob: 0.5, sway: 1.5, fx: ["sparkle"] }),
+  excited: pose({ squeeze: 1, w: 0, mouth: 0.75, round: 0.1, blush: 0.9, pitch: -0.08, earSpread: -0.12, earFold: -0.15, glow: 1.9, ring: "#7f8cff", bob: 1, sway: 1.4, hop: 1, fx: ["bang", "sparkle"] }),
+  curious: pose({ eyeScale: 1.12, tilt: 0.24, pitch: -0.03, earSpread: -0.05, earFold: -0.1, earAsym: 0.18, glow: 1.3, ring: "#6f9bff", bob: 0.2, sway: 0.8 }),
+  thinking: pose({ open: 0.88, w: 0.5, tilt: -0.16, pitch: -0.1, earSpread: 0.08, earAsym: -0.08, ring: "#5fd4ff", gaze: [-0.75, 0.85], sway: 0.5, fx: ["question"] }),
+  confused: pose({ asym: 0.3, w: 0.35, mouth: 0.12, round: 1, tilt: 0.3, earSpread: 0.2, earFold: 0.25, earAsym: 0.4, ring: "#ffd84d", gaze: [0.4, 0.2], sway: 0.6, fx: ["question"] }),
+  surprised: pose({ eyeScale: 1.2, w: 0, mouth: 0.45, round: 1, blush: 0.3, pitch: 0.05, earSpread: -0.2, earFold: -0.3, glow: 2, ring: "#9fc0ff", bob: 1.2, sway: 0.4, fx: ["bang"] }),
+  sleeping: pose({ open: 0, arc: -1, w: 0.8, blush: 0.35, tilt: -0.14, pitch: 0.16, earSpread: 0.3, earFold: 0.4, glow: 0.25, ring: "#3d4a9e", sway: 0.35, fx: ["zzz"] }),
+  talking: pose({ blush: 0.35, earSpread: -0.04, earFold: -0.05, glow: 1.4 }),
+  listening: pose({ eyeScale: 1.08, tilt: 0.12, pitch: -0.02, earSpread: -0.22, earFold: -0.25, glow: 2.2, ring: "#39d0ff", gaze: [0, 0], sway: 0.6 }),
+  coffee: pose({ open: 0.42, arc: 1, blush: 0.5, tilt: -0.07, pitch: 0.05, earSpread: 0.1, earFold: 0.1, glow: 0.9, ring: "#c89bff", gaze: [0.45, 0.55], sway: 0.5 }),
+  yawning: pose({ open: 0, arc: -1, squeeze: 0.35, w: 0, mouth: 1, round: 0.85, tilt: 0.1, pitch: -0.2, earSpread: 0.16, earFold: 0.3, glow: 0.6, sway: 0.3 }),
+  stretching: pose({ open: 0, arc: 1, squeeze: 0.25, blush: 0.45, pitch: -0.14, earSpread: -0.16, earFold: -0.22, glow: 0.9, bob: 0.3, sway: 0.2 }),
+  smug: pose({ visor: 1, w: 1, tilt: 0.13, pitch: -0.04, earSpread: 0.04, earAsym: 0.1, glow: 1.5, ring: "#4f7bff", gaze: [0.6, -0.1], bob: 0.2, sway: 0.7, fx: ["sparkle"] }),
+  angry: pose({ open: 0.82, brow: 1, w: 0.5, blush: 0.6, pitch: 0.12, earSpread: 0.42, earFold: 0.6, glow: 2.3, ring: "#ff4d6d", bob: 0.9, sway: 0.2 }),
 };
-
-/**
- * Turns the physical material into flowing liquid metal: slow-moving normal
- * ripples bend the reflections while the geometry stays put, and the ripples
- * calm down across the face so expressions always read cleanly.
- */
-function makeLiquid(material: THREE.MeshPhysicalMaterial, time: { value: number }) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uLiquidTime = time;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLiquidPos;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLiquidPos = position;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec3 vLiquidPos;
-        uniform float uLiquidTime;
-        float liquidField(vec3 p) {
-          float t = uLiquidTime;
-          return sin(p.x * 2.7 + t * 0.55 + sin(p.y * 3.1 - t * 0.4)) * 0.5
-            + sin(p.y * 3.7 - t * 0.42 + sin(p.z * 2.9 + t * 0.3)) * 0.3
-            + sin(p.z * 4.3 + t * 0.36 + sin(p.x * 3.3)) * 0.2;
-        }`,
-      )
-      .replace(
-        "#include <clearcoat_normal_fragment_maps>",
-        `#include <clearcoat_normal_fragment_maps>
-        {
-          const float e = 0.03;
-          float f0 = liquidField(vLiquidPos);
-          vec3 grad = vec3(
-            liquidField(vLiquidPos + vec3(e, 0.0, 0.0)) - f0,
-            liquidField(vLiquidPos + vec3(0.0, e, 0.0)) - f0,
-            liquidField(vLiquidPos + vec3(0.0, 0.0, e)) - f0
-          ) / e;
-          float face = smoothstep(0.2, 0.8, vLiquidPos.z) * (1.0 - smoothstep(0.35, 0.8, abs(vLiquidPos.y + 0.08)));
-          vec3 ripple = mat3(viewMatrix) * grad * 0.07 * (1.0 - 0.8 * face);
-          normal = normalize(normal + ripple);
-          #ifdef USE_CLEARCOAT
-            clearcoatNormal = normalize(clearcoatNormal + ripple * 0.6);
-          #endif
-        }`,
-      );
-  };
-  material.customProgramCacheKey = () => "mikuro-liquid-chrome";
-}
 
 const damp = (cur: number, target: number, lambda: number, dt: number) => cur + (target - cur) * (1 - Math.exp(-lambda * dt));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
-/** Critically-damped spring for bouncy motion (bob, ear twitch). */
+/** Damped spring for bouncy motion (bob, ear flicks, pops). */
 class Spring {
   v = 0;
   x = 0;
@@ -137,6 +137,141 @@ class Spring {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Proportions (shared with ../wardrobe/rig.ts)
+// ---------------------------------------------------------------------------
+export const BODY = { SX: 1.16, SY: 0.9, SZ: 0.96 } as const;
+const { SX, SY, SZ } = BODY;
+/** z of the body surface at (x, y), for placing things on the shell. */
+const surfZ = (x: number, y: number) => SZ * Math.sqrt(Math.max(0, 1 - (x / SX) ** 2 - (y / SY) ** 2));
+// The face plate: an ellipse on the front of the shell
+const FA = 0.86; // half width
+const FB = 0.66; // half height
+const FY = -0.05; // centre height
+const FACE_PX = 1024;
+// Feature layout on the face, in world units from the plate's centre
+const EYE_X = 0.33;
+const EYE_Y = 0.03;
+const MOUTH_Y = -0.15;
+
+// LED visor glyphs (5×3), drawn as pixels
+const LED_HAPPY = ["..#..", ".#.#.", "#...#"];
+const LED_BLINK = [".....", "#####", "....."];
+
+/** A pearl shell with a soft blue fresnel rim, like the character sheet's glow. */
+function addRim(material: THREE.MeshPhysicalMaterial, rim: { value: THREE.Color }) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRim = rim;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uRim;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        {
+          float ndv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+          totalEmissiveRadiance += uRim * pow(1.0 - ndv, 2.6);
+        }`,
+      );
+  };
+  material.customProgramCacheKey = () => "mikuro-pearl-rim";
+}
+
+/** A small canvas texture for a floating effect sprite. */
+function fxTexture(kind: Fx) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  g.strokeStyle = g.fillStyle = "#ffffff";
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  if (kind === "bang") {
+    // three excited tick marks, like a manga "!!"
+    g.lineWidth = 11;
+    for (const [x0, y0, x1, y1] of [
+      [30, 92, 44, 30],
+      [62, 98, 70, 24],
+      [94, 100, 100, 48],
+    ]) {
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
+      g.stroke();
+    }
+  } else if (kind === "question") {
+    g.lineWidth = 12;
+    g.beginPath();
+    g.arc(64, 44, 24, Math.PI * 1.05, Math.PI * 2.25);
+    g.quadraticCurveTo(64, 66, 64, 80);
+    g.stroke();
+    g.beginPath();
+    g.arc(64, 104, 7.5, 0, Math.PI * 2);
+    g.fill();
+  } else if (kind === "zzz") {
+    g.lineWidth = 11;
+    g.beginPath();
+    g.moveTo(34, 38);
+    g.lineTo(94, 38);
+    g.lineTo(34, 94);
+    g.lineTo(94, 94);
+    g.stroke();
+  } else {
+    // four-point sparkle
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? 58 : 12;
+      g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A soft radial blob (the glow pooled under Mikuro). */
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.35, "rgba(255,255,255,0.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A rounded triangle (cat ear) as a 2D shape, base on y = 0. */
+function earShape(w: number, h: number, r: number) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + r, 0);
+  s.lineTo(w / 2 - r, 0);
+  s.quadraticCurveTo(w / 2, 0, w / 2 - r * 0.35, r * 0.9);
+  s.lineTo(r * 0.45, h - r * 0.8);
+  s.quadraticCurveTo(0, h + r * 0.1, -r * 0.45, h - r * 0.8);
+  s.lineTo(-w / 2 + r * 0.35, r * 0.9);
+  s.quadraticCurveTo(-w / 2, 0, -w / 2 + r, 0);
+  return s;
+}
+
+/** A four-point star, for the headphone caps. */
+function starShape(r: number, inner: number) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 2;
+    const rr = i % 2 === 0 ? r : inner;
+    if (i === 0) s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  s.closePath();
+  return s;
+}
+
 export type RendererOptions = {
   /** Pixel size of the drawing buffer (CSS can scale it). */
   size?: number;
@@ -144,32 +279,60 @@ export type RendererOptions = {
   reducedMotion?: boolean;
 };
 
+type FaceState = {
+  open: number;
+  arc: number;
+  squeeze: number;
+  eyeScale: number;
+  asym: number;
+  brow: number;
+  w: number;
+  mouth: number;
+  round: number;
+  blush: number;
+  visor: number;
+  gx: number;
+  gy: number;
+};
+
 export class MomoRenderer {
   readonly canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  private root = new THREE.Group(); // flight lean
-  private head = new THREE.Group(); // expressions
-  private chrome!: THREE.MeshPhysicalMaterial;
+  private root = new THREE.Group(); // flight lean, effects
+  private head = new THREE.Group(); // the character
+  private shell!: THREE.MeshPhysicalMaterial;
+  private rim = { value: new THREE.Color("#3b55ff") };
   private earL!: THREE.Group;
   private earR!: THREE.Group;
-  private eyes: {
-    group: THREE.Group;
-    iris: THREE.Group;
-    irisMat: THREE.MeshBasicMaterial;
-    pupil: THREE.Mesh;
-    lidUp: THREE.Mesh;
-    lidLow: THREE.Mesh;
-    lash: THREE.Mesh;
-    lidPivot: THREE.Group;
-    side: 1 | -1;
-  }[] = [];
-  private mouthOpen!: THREE.Object3D;
-  private blush: THREE.MeshBasicMaterial[] = [];
+  private earGlow!: THREE.MeshPhysicalMaterial;
+  private phones: { group: THREE.Group; ring: THREE.Mesh; star: THREE.Mesh }[] = [];
+  private ringMat!: THREE.MeshBasicMaterial;
+  private starMat!: THREE.MeshBasicMaterial;
+  private haloMat!: THREE.MeshBasicMaterial;
+  private backGlow!: THREE.Sprite;
+  private orbit!: THREE.Mesh;
+  private orbitGroup!: THREE.Group;
+  private orbitMat!: THREE.ShaderMaterial;
+  private orbitU = { uColor: { value: new THREE.Color("#6f86ff") }, uOpacity: { value: 0.9 } };
+  private orbitSpark!: THREE.Sprite;
+  private pool!: THREE.Sprite;
+  private fx: { kind: Fx; sprite: THREE.Sprite; mat: THREE.SpriteMaterial; phase: number; amt: number; pop: Spring }[] = [];
+
+  // the face
+  private faceCanvas!: HTMLCanvasElement;
+  private faceCtx!: CanvasRenderingContext2D;
+  private faceTex!: THREE.CanvasTexture;
+  private glowCanvas!: HTMLCanvasElement;
+  private glowCtx!: CanvasRenderingContext2D;
+  private glowTex!: THREE.CanvasTexture;
+  private faceKey = "";
+  private glowLit = false;
+
   private envTargets: Partial<Record<"dark" | "light", THREE.WebGLRenderTarget>> = {};
   private pmrem: THREE.PMREMGenerator;
-  private liquidTime = { value: 0 };
+  private dark = true;
   private compiled = false;
   private mug!: THREE.Group;
   private steam: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }[] = [];
@@ -190,10 +353,8 @@ export class MomoRenderer {
   private reduced: boolean;
 
   // animated state
+  private f: FaceState = { open: 1, arc: 1, squeeze: 0, eyeScale: 1, asym: 0, brow: 0, w: 1, mouth: 0, round: 0, blush: 0.2, visor: 0, gx: 0, gy: 0 };
   private s = {
-    lidUp: 0.12,
-    lidLow: 0.05,
-    eyeScale: 1,
     tilt: 0,
     pitch: 0,
     yaw: 0,
@@ -201,29 +362,34 @@ export class MomoRenderer {
     earFold: 0,
     earAsym: 0,
     glow: 1,
-    blush: 0.15,
-    gx: 0,
-    gy: 0,
-    pupil: 1,
-    mouth: 0,
+    talk: 0,
     leanX: 0,
     leanZ: 0,
     mug: 0,
     yawn: 0,
     stretch: 0,
+    angry: 0,
     envYaw: 0,
     envPitch: 0,
-    angry: 0,
+    starSpin: 0,
   };
-  private iris = new THREE.Color("#ffb547");
-  private irisTarget = new THREE.Color("#ffb547");
-  private blink = 0;
-  private blinkTarget = 0;
+  private ring = new THREE.Color("#5b7cff");
+  private ringTarget = new THREE.Color("#5b7cff");
+  private blinkL = 0;
+  private blinkR = 0;
+  private blinkTarget: [number, number] = [0, 0];
   private nextBlink = 1.5;
-  private bob = new Spring(140, 12);
+  private bob = new Spring(140, 11);
+  private sway = new Spring(70, 9);
   private twitchL = new Spring(260, 10);
   private twitchR = new Spring(260, 10);
   private nextTwitch = 3;
+  private nextHop = 0;
+  // little things she does on her own when nothing is going on
+  private nextAct = 3;
+  private act: { kind: "look" | "tilt" | "smile" | "wink"; until: number; gaze?: [number, number]; side?: 1 | -1 } | null = null;
+  private ledBlink = 0;
+  private nextLedBlink = 2.5;
   private t = 0;
   private last = 0;
   private raf = 0;
@@ -252,13 +418,13 @@ export class MomoRenderer {
     this.renderer.setSize(this.bufferPx, this.bufferPx, false);
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.22;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
 
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.camera.position.set(0, 0.12, 6.6);
-    this.camera.lookAt(0, 0.08, 0);
+    this.camera.position.set(0, 0.12, 7.3);
+    this.camera.lookAt(0, 0.1, 0);
 
     this.build();
     this.setTheme(Boolean(opts.dark));
@@ -311,46 +477,134 @@ export class MomoRenderer {
   // Model
   // ---------------------------------------------------------------------
   private build() {
-    // Polished liquid metal, with only a trace of thin-film colour
-    this.chrome = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color("#eef0f4"),
-      metalness: 1,
-      roughness: 0.07,
+    // Glossy pearl-white shell (the wardrobe swaps this material for outfits)
+    this.shell = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color("#f4f5fd"),
+      metalness: 0.08,
+      roughness: 0.2,
       clearcoat: 1,
-      clearcoatRoughness: 0.03,
-      iridescence: 0.28,
-      iridescenceIOR: 1.5,
-      iridescenceThicknessRange: [240, 520],
-      envMapIntensity: 1.25,
+      clearcoatRoughness: 0.035,
+      iridescence: 0.18,
+      iridescenceIOR: 1.3,
+      iridescenceThicknessRange: [280, 560],
+      sheen: 0.5,
+      sheenColor: new THREE.Color("#9fb0ff"),
+      sheenRoughness: 0.4,
+      envMapIntensity: 1.15,
     });
-    if (!this.reduced) makeLiquid(this.chrome, this.liquidTime);
-    const darkMetal = new THREE.MeshPhysicalMaterial({ color: "#26262c", metalness: 0.9, roughness: 0.3, clearcoat: 0.6 });
-    const pinkMetal = new THREE.MeshPhysicalMaterial({ color: "#ffb6c8", metalness: 0.7, roughness: 0.2, clearcoat: 1, iridescence: 0.3 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: "#040408", metalness: 0, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 });
+    addRim(this.shell, this.rim);
+    const bezelMat = new THREE.MeshPhysicalMaterial({ color: "#c3c8e4", metalness: 1, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.5 });
+    const grooveMat = new THREE.MeshPhysicalMaterial({ color: "#1b2040", metalness: 0.6, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05 });
+    const cupMat = new THREE.MeshPhysicalMaterial({ color: "#4a5078", metalness: 1, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 });
+    const capMat = new THREE.MeshPhysicalMaterial({ color: "#070914", metalness: 0.3, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8 });
 
-    // Body/head: one round puffball (the whole character is the face)
-    const SX = 1.02;
-    const SY = 0.96;
-    const SZ = 0.98;
+    // Body: a soft mochi, wider than tall, a little flatter underneath
     const bodyGeo = new THREE.SphereGeometry(1, 96, 72);
+    const p = bodyGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0) p.setY(i, y * (1 - 0.12 * -y));
+    }
     bodyGeo.scale(SX, SY, SZ);
-    this.head.add(new THREE.Mesh(bodyGeo, this.chrome));
-    /** z of the body surface at (x, y), for placing features on the skin */
-    const surfZ = (x: number, y: number) => SZ * Math.sqrt(Math.max(0, 1 - (x / SX) ** 2 - (y / SY) ** 2));
+    bodyGeo.computeVertexNormals();
+    this.head.add(new THREE.Mesh(bodyGeo, this.shell));
 
-    // Ears: small rounded triangles (pivot at the base so they can fold/twitch)
-    const earGeo = new THREE.ConeGeometry(0.3, 0.52, 64, 1);
-    earGeo.translate(0, 0.26, 0);
-    const innerGeo = new THREE.ConeGeometry(0.19, 0.34, 48, 1);
-    innerGeo.translate(0, 0.17, 0);
+    // Face plate: a ring mesh laid onto the shell; its UVs map straight to the face canvas
+    this.faceCanvas = document.createElement("canvas");
+    this.faceCanvas.width = this.faceCanvas.height = FACE_PX;
+    this.faceCtx = this.faceCanvas.getContext("2d")!;
+    this.faceTex = new THREE.CanvasTexture(this.faceCanvas);
+    this.faceTex.colorSpace = THREE.SRGBColorSpace;
+    this.faceTex.anisotropy = 8;
+    this.glowCanvas = document.createElement("canvas");
+    this.glowCanvas.width = this.glowCanvas.height = FACE_PX / 2;
+    this.glowCtx = this.glowCanvas.getContext("2d")!;
+    this.glowCtx.fillStyle = "#000";
+    this.glowCtx.fillRect(0, 0, FACE_PX / 2, FACE_PX / 2);
+    this.glowTex = new THREE.CanvasTexture(this.glowCanvas);
+    this.glowTex.colorSpace = THREE.SRGBColorSpace;
+    const faceGeo = new THREE.RingGeometry(0.0001, 1, 96, 28);
+    const fp = faceGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      const x = fp.getX(i) * FA;
+      const y = fp.getY(i) * FB + FY;
+      fp.setXYZ(i, x, y, surfZ(x, y) + 0.018);
+    }
+    faceGeo.computeVertexNormals();
+    const faceMat = new THREE.MeshPhysicalMaterial({
+      map: this.faceTex,
+      emissive: new THREE.Color("#ffffff"),
+      emissiveMap: this.glowTex,
+      emissiveIntensity: 1.6,
+      roughness: 0.2,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 0.4,
+      color: new THREE.Color("#ffffff"),
+    });
+    this.head.add(new THREE.Mesh(faceGeo, faceMat));
+
+    // Bezel around the face: a polished silver lip with a dark groove inside it
+    const loop = (scale: number, lift: number) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < 160; i++) {
+        const a = (i / 160) * Math.PI * 2;
+        const x = Math.cos(a) * FA * scale;
+        const y = Math.sin(a) * FB * scale + FY;
+        pts.push(new THREE.Vector3(x, y, surfZ(x, y) + lift));
+      }
+      return new THREE.CatmullRomCurve3(pts, true);
+    };
+    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(loop(1.035, 0.01), 320, 0.052, 20, true), bezelMat));
+    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(loop(0.985, 0.022), 320, 0.02, 12, true), grooveMat));
+
+    // Ears: rounded triangles, a pearl shell around a glowing blue inner
+    const outerGeo = new THREE.ExtrudeGeometry(earShape(0.6, 0.6, 0.17), {
+      depth: 0.04,
+      bevelEnabled: true,
+      bevelThickness: 0.1,
+      bevelSize: 0.09,
+      bevelSegments: 14,
+      curveSegments: 40,
+    });
+    outerGeo.translate(0, 0, -0.02);
+    outerGeo.computeVertexNormals();
+    const IW = 0.42;
+    const IH = 0.44;
+    const innerGeo = new THREE.ShapeGeometry(earShape(IW, IH, 0.09), 40);
+    const earTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d")!;
+      const grad = g.createRadialGradient(64, 128, 4, 64, 110, 120);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.45, "#7f8fff");
+      grad.addColorStop(1, "#141a55");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.repeat.set(1 / IW, 1 / IH);
+      t.offset.set(0.5, 0);
+      return t;
+    })();
+    this.earGlow = new THREE.MeshPhysicalMaterial({
+      color: "#0a1150",
+      emissive: new THREE.Color("#3d5bff"),
+      emissiveMap: earTex,
+      emissiveIntensity: 1,
+      roughness: 0.12,
+      metalness: 0.2,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+    });
     const makeEar = (side: 1 | -1) => {
       const g = new THREE.Group();
-      g.position.set(side * 0.56, 0.7, -0.02);
-      const outer = new THREE.Mesh(earGeo, this.chrome);
-      outer.scale.set(1, 1, 0.46);
-      const inner = new THREE.Mesh(innerGeo, pinkMetal);
-      inner.scale.set(1, 1, 0.32);
-      inner.position.set(0, 0.05, 0.075);
+      g.position.set(side * 0.62, 0.55, -0.1);
+      const outer = new THREE.Mesh(outerGeo, this.shell);
+      const inner = new THREE.Mesh(innerGeo, this.earGlow);
+      inner.position.set(0, 0.075, 0.125);
       g.add(outer, inner);
       this.head.add(g);
       return g;
@@ -358,162 +612,130 @@ export class MomoRenderer {
     this.earL = makeEar(-1);
     this.earR = makeEar(1);
 
-    // Anime cowlick ("ahoge") curl on top
-    const curl = new THREE.CatmullRomCurve3(
-      [
-        [-0.02, 0.86, 0.36],
-        [0.02, 1.08, 0.36],
-        [0.16, 1.22, 0.32],
-        [0.3, 1.14, 0.3],
-        [0.27, 1.0, 0.33],
-        [0.16, 1.02, 0.36],
-        [0.14, 1.1, 0.37],
-      ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-    );
-    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(curl, 96, 0.04, 16), this.chrome));
-
-    // Tiny nose
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.04, 24, 16), pinkMetal);
-    nose.position.set(0, -0.22, surfZ(0, -0.22) + 0.005);
-    nose.scale.set(1.4, 0.8, 0.7);
-    this.head.add(nose);
-
-    // Mouth "ω" + open mouth with a little tongue
-    const ink = new THREE.MeshStandardMaterial({ color: "#121216", roughness: 0.5, metalness: 0.2 });
-    const wPts = [
-      [-0.11, -0.3],
-      [-0.06, -0.35],
-      [-0.015, -0.33],
-      [0, -0.29],
-      [0.015, -0.33],
-      [0.06, -0.35],
-      [0.11, -0.3],
-    ].map(([x, y]) => new THREE.Vector3(x, y, surfZ(x, y) + 0.01));
-    this.head.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wPts), 64, 0.011, 8), ink));
-    const mouth = new THREE.Group();
-    mouth.position.set(0, -0.42, surfZ(0, -0.42) - 0.03);
-    const cavity = new THREE.Mesh(
-      new THREE.SphereGeometry(0.09, 32, 16),
-      new THREE.MeshPhysicalMaterial({ color: "#3a0b17", roughness: 0.35, clearcoat: 1, emissive: "#24030d" }),
-    );
-    cavity.scale.set(1, 1, 0.45);
-    const tongue = new THREE.Mesh(
-      new THREE.SphereGeometry(0.055, 24, 12),
-      new THREE.MeshPhysicalMaterial({ color: "#ff6f8e", roughness: 0.3, clearcoat: 1 }),
-    );
-    tongue.position.set(0, -0.045, 0.025);
-    tongue.scale.set(1, 0.6, 0.5);
-    mouth.add(cavity, tongue);
-    this.mouthOpen = mouth;
-    this.mouthOpen.scale.set(1, 0.05, 1);
-    this.head.add(mouth);
-
-    // Eyes: big glossy anime eyes
+    // Headphones: dark chrome cups with a glowing ring and a star on the cap
+    const cupProfile = [
+      [0, 0],
+      [0.29, 0],
+      [0.32, 0.012],
+      [0.338, 0.05],
+      [0.342, 0.12],
+      [0.334, 0.168],
+      [0.312, 0.19],
+      [0.28, 0.198],
+      [0, 0.198],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+    const cupGeo = new THREE.LatheGeometry(cupProfile, 96);
+    const lipGeo = new THREE.TorusGeometry(0.292, 0.02, 16, 96);
+    const haloGeo = new THREE.PlaneGeometry(1.05, 1.05);
+    const haloTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const g = c.getContext("2d")!;
+      const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(0.32, "rgba(255,255,255,0.08)");
+      grad.addColorStop(0.43, "rgba(255,255,255,0.95)");
+      grad.addColorStop(0.5, "rgba(255,255,255,0.35)");
+      grad.addColorStop(0.72, "rgba(255,255,255,0.06)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    this.haloMat = new THREE.MeshBasicMaterial({ map: haloTex, color: "#5b7cff", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    this.ringMat = new THREE.MeshBasicMaterial({ color: "#5b7cff", toneMapped: false });
+    this.starMat = new THREE.MeshBasicMaterial({ color: "#b8c8ff", toneMapped: false });
+    const ringGeo = new THREE.TorusGeometry(0.228, 0.026, 16, 96);
+    const capGeo = new THREE.CircleGeometry(0.19, 48);
+    const starGeo = new THREE.ShapeGeometry(starShape(0.13, 0.035));
     for (const side of [-1, 1] as const) {
-      const ex = side * 0.34;
-      const ey = -0.02;
       const group = new THREE.Group();
-      group.position.set(ex, ey, surfZ(ex, ey) - 0.08);
-      group.rotation.set(-0.04, side * 0.36, side * -0.06);
-      group.scale.set(1, 1.16, 1);
-
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 48, 32), glass);
-      ball.scale.z = 0.55;
-      group.add(ball);
-
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 12, 64), darkMetal);
-      rim.position.z = 0.015;
-      rim.scale.set(1, 1, 0.55);
-      group.add(rim);
-
-      const iris = new THREE.Group();
-      iris.position.z = 0.112;
-      const irisMat = new THREE.MeshBasicMaterial({ color: "#5a3a8a", toneMapped: false });
-      const irisMesh = new THREE.Mesh(new THREE.CircleGeometry(0.125, 48), irisMat);
-      const irisShade = new THREE.Mesh(
-        new THREE.CircleGeometry(0.125, 48),
-        new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.45 }),
-      );
-      irisShade.position.set(0, 0.03, 0.001);
-      irisShade.scale.set(1, 0.75, 1);
-      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.07, 32), new THREE.MeshBasicMaterial({ color: "#020203" }));
-      pupil.position.z = 0.002;
-      pupil.scale.set(0.9, 1.15, 1);
-      iris.add(irisMesh, irisShade, pupil);
-      group.add(iris);
-
-      // sparkle highlights (fixed in the socket)
-      const hl = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
-      const h1 = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), hl);
-      h1.position.set(-0.055, 0.07, 0.118);
-      const h2 = new THREE.Mesh(new THREE.CircleGeometry(0.024, 16), hl);
-      h2.position.set(0.06, -0.065, 0.118);
-      const h3 = new THREE.Mesh(new THREE.CircleGeometry(0.012, 12), hl);
-      h3.position.set(0.035, 0.085, 0.118);
-      group.add(h1, h2, h3);
-
-      // Eyelids (flattened pivot, rotating chrome caps)
-      const lidGeoUp = new THREE.SphereGeometry(0.215, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
-      const lidGeoLow = new THREE.SphereGeometry(0.213, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-      const lidPivot = new THREE.Group();
-      lidPivot.scale.z = 0.78;
-      const lidUp = new THREE.Mesh(lidGeoUp, this.chrome);
-      const lidLow = new THREE.Mesh(lidGeoLow, this.chrome);
-      lidPivot.add(lidUp, lidLow);
-      group.add(lidPivot);
-      const lash = new THREE.Mesh(
-        new THREE.TorusGeometry(0.14, 0.018, 8, 40, Math.PI),
-        new THREE.MeshStandardMaterial({ color: "#16161a", roughness: 0.5, transparent: true, opacity: 0 }),
-      );
-      lash.rotation.z = Math.PI;
-      lash.position.set(0, 0.03, 0.172);
-      lash.scale.set(1, 0.55, 1);
-      group.add(lash);
-
+      group.position.set(side * (SX - 0.07), -0.03, 0.05);
+      group.scale.setScalar(1.15);
+      // lathe axis is +y: turn it to face outwards, and a little towards the viewer
+      group.rotation.set(0, -side * 0.62, -side * (Math.PI / 2));
+      const cup = new THREE.Mesh(cupGeo, cupMat);
+      const ring = new THREE.Mesh(ringGeo, this.ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.2;
+      const cap = new THREE.Mesh(capGeo, capMat);
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.y = 0.203;
+      const star = new THREE.Mesh(starGeo, this.starMat);
+      star.rotation.x = -Math.PI / 2;
+      star.position.y = 0.207;
+      const lip = new THREE.Mesh(lipGeo, bezelMat);
+      lip.rotation.x = Math.PI / 2;
+      lip.position.y = 0.188;
+      const halo = new THREE.Mesh(haloGeo, this.haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.212;
+      group.add(cup, lip, ring, cap, star, halo);
       this.head.add(group);
-      this.eyes.push({ group, iris, irisMat, pupil, lidUp, lidLow, lidPivot, lash, side });
+      this.phones.push({ group, ring, star });
     }
 
-    // Blush glow
-    for (const side of [-1, 1]) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: "#ff6f91",
-        transparent: true,
-        opacity: 0.2,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      const bx = side * 0.56;
-      const by = -0.24;
-      const m = new THREE.Mesh(new THREE.CircleGeometry(0.11, 32), mat);
-      m.position.set(bx, by, surfZ(bx, by) + 0.01);
-      m.rotation.y = side * 0.6;
-      m.scale.set(1.35, 0.62, 1);
-      this.blush.push(mat);
-      this.head.add(m);
-    }
+    // Orbit ring and the glow pooled underneath ("3D presence")
+    this.orbitMat = new THREE.ShaderMaterial({
+      uniforms: this.orbitU,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vP; uniform vec3 uColor; uniform float uOpacity;
+        void main() {
+          float d = length(vP) - 1.48;
+          float a = exp(-pow(d / 0.007, 2.0)) + 0.4 * exp(-pow(d / 0.045, 2.0)) + 0.12 * exp(-pow(d / 0.14, 2.0));
+          gl_FragColor = vec4(uColor * a * uOpacity, a * uOpacity);
+        }`,
+    });
+    this.orbitGroup = new THREE.Group();
+    this.orbitGroup.rotation.set(Math.PI / 2 + 0.2, 0, 0.06);
+    this.orbitGroup.position.y = -0.42;
+    this.orbit = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.76, 256, 1), this.orbitMat);
+    this.orbitGroup.add(this.orbit);
+    this.root.add(this.orbitGroup);
+    const glowTex = glowTexture();
+    this.orbitSpark = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glowTex, color: "#a9b8ff", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    );
+    this.orbitSpark.scale.setScalar(0.16);
+    this.orbitGroup.add(this.orbitSpark);
+    this.pool = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#4d63ff", transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.pool.position.set(0, -1.12, -0.4);
+    this.pool.scale.set(2.6, 0.55, 1);
+    this.root.add(this.pool);
+    this.backGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: "#4d63ff", transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.backGlow.position.set(0, 0.05, -1.6);
+    this.backGlow.scale.set(3.8, 3.1, 1);
+    this.root.add(this.backGlow);
 
-    // Whiskers (short, she is still a cat)
-    const whiskerMat = new THREE.MeshStandardMaterial({ color: "#cfcfd8", metalness: 1, roughness: 0.25 });
-    for (const side of [-1, 1]) {
-      for (const [dy, ang] of [
-        [0.0, 0.08],
-        [-0.07, -0.06],
-      ]) {
-        const sx = side * 0.66;
-        const sy = -0.3 + dy;
-        const curve = new THREE.QuadraticBezierCurve3(
-          new THREE.Vector3(sx, sy, surfZ(sx, sy)),
-          new THREE.Vector3(side * 0.92, sy + ang * 0.6, surfZ(sx, sy) - 0.12),
-          new THREE.Vector3(side * 1.12, sy + ang * 1.4, surfZ(sx, sy) - 0.3),
-        );
-        this.head.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.006, 6), whiskerMat));
-      }
+    // Floating effects: "!!", "?", "z", sparkles
+    const fxKinds: [Fx, number][] = [
+      ["bang", 0],
+      ["question", 0],
+      ["zzz", 0],
+      ["zzz", 0.5],
+      ["sparkle", 0],
+      ["sparkle", 0.45],
+    ];
+    const textures = new Map<Fx, THREE.Texture>();
+    for (const [kind, phase] of fxKinds) {
+      if (!textures.has(kind)) textures.set(kind, fxTexture(kind));
+      const mat = new THREE.SpriteMaterial({ map: textures.get(kind)!, transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      this.root.add(sprite);
+      this.fx.push({ kind, sprite, mat, phase, amt: 0, pop: new Spring(220, 13) });
     }
 
     // Coffee mug (only exists on screen during a coffee break)
+    const pinkMetal = new THREE.MeshPhysicalMaterial({ color: "#b9c6ff", metalness: 0.6, roughness: 0.2, clearcoat: 1 });
     this.mug = new THREE.Group();
-    const cupProfile = [
+    const mugProfile = [
       [0, 0],
       [0.13, 0],
       [0.155, 0.02],
@@ -522,14 +744,11 @@ export class MomoRenderer {
       [0.145, 0.04],
       [0, 0.04],
     ].map(([x, y]) => new THREE.Vector2(x, y));
-    const cup = new THREE.Mesh(new THREE.LatheGeometry(cupProfile, 40), pinkMetal);
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 10, 28, Math.PI * 1.25), this.chrome);
+    const cup = new THREE.Mesh(new THREE.LatheGeometry(mugProfile, 40), pinkMetal);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 10, 28, Math.PI * 1.25), bezelMat);
     handle.position.set(0.165, 0.12, 0);
     handle.rotation.z = -Math.PI * 0.62;
-    const coffee = new THREE.Mesh(
-      new THREE.CircleGeometry(0.15, 32),
-      new THREE.MeshPhysicalMaterial({ color: "#2a1509", roughness: 0.18, clearcoat: 1 }),
-    );
+    const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.15, 32), new THREE.MeshPhysicalMaterial({ color: "#2a1509", roughness: 0.18, clearcoat: 1 }));
     coffee.rotation.x = -Math.PI / 2;
     coffee.position.y = 0.2;
     this.mug.add(cup, handle, coffee);
@@ -544,6 +763,292 @@ export class MomoRenderer {
     this.head.add(this.mug);
   }
 
+  // ---------------------------------------------------------------------
+  // The face (2D, drawn onto the plate)
+  // ---------------------------------------------------------------------
+  /** Redraws the face canvas, only when something visible changed. */
+  private drawFace() {
+    const f = this.f;
+    const oL = clamp(Math.min(f.open, 1 - this.blinkL), 0, 1);
+    const oR = clamp(Math.min(f.open - f.asym, 1 - this.blinkR), 0, 1);
+    const led = this.ledBlink > 0.5 ? 1 : 0;
+    const vals = [oL, oR, f.arc, f.squeeze, f.eyeScale, f.brow, f.w, f.mouth, f.round, f.blush, f.visor, f.gx, f.gy];
+    const key = vals.map((v) => Math.round(v * 200)).join(",") + (f.visor > 0.01 ? `|${led}|${Math.round(this.t * 6) % 12}` : "");
+    if (key === this.faceKey) return;
+    this.faceKey = key;
+
+    const g = this.faceCtx;
+    const N = FACE_PX;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // Pearl face with a soft inner shade toward the bezel
+    const base = g.createRadialGradient(N * 0.46, N * 0.4, N * 0.05, N / 2, N / 2, N * 0.56);
+    base.addColorStop(0, "#ffffff");
+    base.addColorStop(0.7, "#f7f8fe");
+    base.addColorStop(0.92, "#eceefa");
+    base.addColorStop(1, "#e2e5f6");
+    g.fillStyle = base;
+    g.fillRect(0, 0, N, N);
+    // World units from the plate centre, y up (the plate stretches it back to round)
+    g.setTransform(N / 2 / FA, 0, 0, -N / 2 / FB, N / 2, N / 2);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    const ink = "#161827";
+
+    // Blush
+    if (f.blush > 0.02) {
+      for (const side of [-1, 1]) {
+        g.save();
+        g.translate(side * 0.5, -0.1);
+        g.scale(1.6, 1);
+        const b = g.createRadialGradient(0, 0, 0, 0, 0, 0.07);
+        b.addColorStop(0, `rgba(255,128,176,${0.55 * f.blush})`);
+        b.addColorStop(1, "rgba(255,128,176,0)");
+        g.fillStyle = b;
+        g.beginPath();
+        g.arc(0, 0, 0.07, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+    }
+
+    // Whiskers: two short strokes on each cheek
+    g.strokeStyle = "rgba(40,43,66,0.75)";
+    g.lineWidth = 0.013;
+    for (const side of [-1, 1]) {
+      for (const [y0, y1] of [
+        [-0.06, -0.035],
+        [-0.12, -0.13],
+      ]) {
+        g.beginPath();
+        g.moveTo(side * 0.6, y0);
+        g.lineTo(side * 0.71, y1);
+        g.stroke();
+      }
+    }
+
+    // Eyes (hidden under the visor when it's down)
+    const eyesAlpha = 1 - smooth(0.6, 0.95, f.visor);
+    if (eyesAlpha > 0.01) {
+      g.globalAlpha = eyesAlpha;
+      for (const side of [-1, 1] as const) this.drawEye(g, side, side === -1 ? oL : oR, ink);
+      g.globalAlpha = 1;
+    }
+
+    // Mouth: ω, an open D smile, or a round o
+    this.drawMouth(g, ink);
+
+    // LED visor
+    this.glowLit = f.visor > 0.01;
+    const gg = this.glowCtx;
+    gg.setTransform(1, 0, 0, 1, 0, 0);
+    gg.fillStyle = "#000";
+    gg.fillRect(0, 0, N / 2, N / 2);
+    if (this.glowLit) {
+      gg.setTransform(N / 4 / FA, 0, 0, -N / 4 / FB, N / 4, N / 4);
+      this.drawVisor(g, gg, led);
+    }
+    this.faceTex.needsUpdate = true;
+    this.glowTex.needsUpdate = true;
+  }
+
+  private drawEye(g: CanvasRenderingContext2D, side: 1 | -1, o: number, ink: string) {
+    const f = this.f;
+    const ex = side * EYE_X + f.gx * 0.045;
+    const ey = EYE_Y + f.gy * 0.035;
+    const rx = 0.136 * f.eyeScale;
+    const ry = 0.162 * f.eyeScale;
+    const squeeze = clamp(f.squeeze, 0, 1);
+    const openA = smooth(0.14, 0.32, o) * (1 - squeeze);
+    const closedA = (1 - smooth(0.1, 0.3, o)) * (1 - squeeze);
+
+    if (openA > 0.01) {
+      g.save();
+      g.globalAlpha *= openA;
+      const h = ry * Math.max(o, 0.2);
+      const cy = ey - (ry - h) * 0.45;
+      // Angry: the top of the eye is cut by a slant down toward the nose
+      if (f.brow > 0.01) {
+        const inner = ex - side * rx * 1.4;
+        const outer = ex + side * rx * 1.4;
+        g.beginPath();
+        g.moveTo(inner, cy + h * (1.0 - 0.9 * f.brow));
+        g.lineTo(outer, cy + h * (1.1 - 0.15 * f.brow));
+        g.lineTo(outer, cy - h * 2);
+        g.lineTo(inner, cy - h * 2);
+        g.closePath();
+        g.clip();
+      }
+      g.beginPath();
+      g.ellipse(ex, cy, rx, h, 0, 0, Math.PI * 2);
+      const fill = g.createLinearGradient(0, cy + h, 0, cy - h);
+      fill.addColorStop(0, "#1d2350");
+      fill.addColorStop(0.55, "#0b0c18");
+      fill.addColorStop(1, "#05060c");
+      g.fillStyle = fill;
+      g.fill();
+      g.clip();
+      // A soft blue bounce light along the bottom
+      const bounce = g.createRadialGradient(ex, cy - h * 1.05, 0, ex, cy - h * 1.05, h * 0.95);
+      bounce.addColorStop(0, "rgba(120,150,255,0.55)");
+      bounce.addColorStop(1, "rgba(120,150,255,0)");
+      g.fillStyle = bounce;
+      g.fillRect(ex - rx, cy - h, rx * 2, h * 2);
+      // Highlights: one big, one small, one tiny, like the sheet
+      g.fillStyle = "#ffffff";
+      g.beginPath();
+      g.ellipse(ex - rx * 0.28, cy + h * 0.34, rx * 0.44, rx * 0.4, -0.3, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.arc(ex + rx * 0.38, cy - h * 0.36, rx * 0.17, 0, Math.PI * 2);
+      g.fill();
+      g.globalAlpha *= 0.8;
+      g.beginPath();
+      g.arc(ex + rx * 0.12, cy + h * 0.62, rx * 0.08, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+
+    if (closedA > 0.01) {
+      // Closed: ^ (happy) or ‿ (sleepy), a single soft stroke
+      g.save();
+      g.globalAlpha *= closedA;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.03;
+      g.beginPath();
+      g.moveTo(ex - rx * 1.15, ey - 0.012 * f.arc);
+      g.quadraticCurveTo(ex, ey + 0.1 * f.arc, ex + rx * 1.15, ey - 0.012 * f.arc);
+      g.stroke();
+      g.restore();
+    }
+
+    if (squeeze > 0.01) {
+      // > < : the tip points to the nose
+      g.save();
+      g.globalAlpha *= squeeze;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.032;
+      g.beginPath();
+      g.moveTo(ex + side * rx * 0.95, ey + ry * 0.75);
+      g.lineTo(ex - side * rx * 0.9, ey);
+      g.lineTo(ex + side * rx * 0.95, ey - ry * 0.75);
+      g.stroke();
+      g.restore();
+    }
+
+    if (f.brow > 0.01) {
+      g.save();
+      g.globalAlpha *= f.brow;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.03;
+      g.beginPath();
+      g.moveTo(ex + side * rx * 1.15, ey + ry * 1.45);
+      g.lineTo(ex - side * rx * 1.1, ey + ry * 0.95);
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  private drawMouth(g: CanvasRenderingContext2D, ink: string) {
+    const f = this.f;
+    const my = MOUTH_Y;
+    const open = clamp(f.mouth, 0, 1);
+    const openA = smooth(0.02, 0.14, open);
+    const wA = clamp(f.w, 0, 1) * (1 - openA);
+    if (wA > 0.01) {
+      g.save();
+      g.globalAlpha *= wA;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.022;
+      g.beginPath();
+      g.moveTo(-0.082, my + 0.014);
+      g.bezierCurveTo(-0.078, my - 0.05, -0.006, my - 0.05, 0, my);
+      g.bezierCurveTo(0.006, my - 0.05, 0.078, my - 0.05, 0.082, my + 0.014);
+      g.stroke();
+      g.restore();
+    }
+    if (openA > 0.01) {
+      const round = clamp(f.round, 0, 1);
+      const rx = (0.075 - 0.03 * round) * (0.85 + 0.25 * open);
+      const ry = 0.025 + 0.085 * open;
+      const cy = my + 0.01 - ry * 0.55 * round;
+      g.save();
+      g.globalAlpha *= openA;
+      g.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const sy = Math.sin(a);
+        // the top edge is flat for a D smile and round for an o
+        const y = sy > 0 ? sy * ry * (0.12 + 0.88 * round) : sy * ry;
+        g.lineTo(Math.cos(a) * rx, cy + y);
+      }
+      g.closePath();
+      g.fillStyle = "#3a1530";
+      g.fill();
+      g.clip();
+      g.fillStyle = "#ff7fa8";
+      g.beginPath();
+      g.ellipse(0, cy - ry * 0.85, rx * 0.62, ry * 0.55, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      g.save();
+      g.globalAlpha *= openA;
+      g.strokeStyle = ink;
+      g.lineWidth = 0.016;
+      g.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const sy = Math.sin(a);
+        const y = sy > 0 ? sy * ry * (0.12 + 0.88 * round) : sy * ry;
+        g.lineTo(Math.cos(a) * rx, cy + y);
+      }
+      g.closePath();
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  /** Dark glass shades with pixel-LED eyes (and their glow on the emissive map). */
+  private drawVisor(g: CanvasRenderingContext2D, gg: CanvasRenderingContext2D, led: number) {
+    const a = smooth(0, 0.6, this.f.visor);
+    const x0 = -0.54;
+    const x1 = 0.54;
+    const y0 = EYE_Y - 0.15;
+    const y1 = EYE_Y + 0.15;
+    g.save();
+    g.globalAlpha = a;
+    g.beginPath();
+    g.roundRect(x0, y0, x1 - x0, y1 - y0, 0.11);
+    const glass = g.createLinearGradient(0, y1, 0, y0);
+    glass.addColorStop(0, "#1c2142");
+    glass.addColorStop(1, "#05060d");
+    g.fillStyle = glass;
+    g.fill();
+    // glossy band across the top
+    g.clip();
+    g.fillStyle = "rgba(255,255,255,0.12)";
+    g.fillRect(x0, y1 - 0.06, x1 - x0, 0.035);
+    g.restore();
+
+    const glyph = led ? LED_BLINK : LED_HAPPY;
+    const cell = 0.04;
+    const scan = ((this.t * 0.9) % 1.6) - 0.8; // a shimmer sweeping across
+    for (const side of [-1, 1]) {
+      const cx = side * EYE_X + this.f.gx * 0.02;
+      for (let r = 0; r < glyph.length; r++) {
+        for (let c = 0; c < glyph[r].length; c++) {
+          if (glyph[r][c] !== "#") continue;
+          const px = cx + (c - 2) * cell;
+          const py = EYE_Y + (1 - r) * cell + 0.005;
+          const lit = 0.75 + 0.25 * Math.exp(-((px - scan) ** 2) / 0.01);
+          g.fillStyle = `rgba(120,160,255,${a * lit})`;
+          g.fillRect(px - cell * 0.42, py - cell * 0.42, cell * 0.84, cell * 0.84);
+          gg.fillStyle = `rgba(90,130,255,${a * lit})`;
+          gg.fillRect(px - cell * 0.5, py - cell * 0.5, cell, cell);
+        }
+      }
+    }
+  }
+
   /** Reflections for a theme, built once and reused. */
   private envFor(dark: boolean) {
     const id = dark ? "dark" : "light";
@@ -555,11 +1060,21 @@ export class MomoRenderer {
   }
 
   setTheme(dark: boolean) {
+    this.dark = dark;
     this.scene.environment = this.envFor(dark).texture;
+    this.renderer.toneMappingExposure = dark ? 1.22 : 1.04;
+    this.rim.value.set(dark ? "#3550ff" : "#6f86ff").multiplyScalar(dark ? 0.55 : 0.28);
+    this.pool.material.opacity = dark ? 0.5 : 0.22;
+    this.orbitU.uOpacity.value = dark ? 0.9 : 0.55;
+    this.orbitMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+    this.backGlow.material.opacity = dark ? 0.3 : 0.1;
+    this.haloMat.opacity = dark ? 1 : 0.45;
+    const fxColor = dark ? "#ffffff" : "#33385a";
+    for (const x of this.fx) x.mat.color.set(x.kind === "sparkle" ? (dark ? "#b8c6ff" : "#5b6cff") : fxColor);
     this.renderOnce();
   }
 
-  /** Studio environment: bright softboxes and dark bands give chrome its contrast. */
+  /** Night studio: a big soft key light, cool fills and a blue rim behind. */
   private buildEnv(dark: boolean) {
     const env = new THREE.Scene();
     env.add(
@@ -568,35 +1083,29 @@ export class MomoRenderer {
         new THREE.ShaderMaterial({
           side: THREE.BackSide,
           depthWrite: false,
-          uniforms: { uDim: { value: dark ? 0.8 : 1 } },
+          uniforms: { uDark: { value: dark ? 1 : 0 } },
           vertexShader: `varying vec3 vDir;
             void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-          // The face reflects what's in front (a soft, clean gradient). The dark, rippled
-          // contours live behind the cat, so they only appear around its silhouette.
-          fragmentShader: `varying vec3 vDir; uniform float uDim;
-            float band(float x, float c, float w) { return 1.0 - smoothstep(0.0, w, abs(x - c)); }
+          fragmentShader: `varying vec3 vDir; uniform float uDark;
+            float lobe(vec3 d, vec3 c, float w) { return smoothstep(1.0 - w, 1.0, dot(d, normalize(c))); }
             void main() {
               vec3 d = normalize(vDir);
-              float az = atan(d.x, d.z);
-              float h = d.y + 0.045 * sin(az * 3.0 + 0.6) + 0.02 * sin(az * 7.0 + 1.7);
-              vec3 c = mix(vec3(0.86, 0.87, 0.92), vec3(0.42, 0.46, 0.57), smoothstep(-0.55, 0.6, h));
-              c = mix(c, vec3(1.55, 1.57, 1.62), smoothstep(0.66, 0.94, h));
-              c = mix(c, vec3(0.5, 0.49, 0.54), 1.0 - smoothstep(-0.95, -0.6, h));
-              float z = d.z + 0.09 * sin(d.y * 6.0 + az * 2.0) + 0.04 * sin(d.y * 13.0 - az * 3.0);
-              c = mix(c, vec3(0.035, 0.038, 0.055), (1.0 - smoothstep(-0.62, -0.2, z)) * 0.96);
-              c += vec3(1.0, 0.55, 0.75) * 0.34 * band(z, -0.2, 0.05);
-              c += vec3(0.45, 0.82, 1.0) * 0.34 * band(z, -0.29, 0.05);
-              c = mix(c, vec3(1.25, 1.27, 1.34), 1.0 - smoothstep(-0.99, -0.86, z));
-              float upright = smoothstep(-0.25, 0.05, d.y) * (1.0 - smoothstep(0.55, 0.85, d.y));
-              c += vec3(2.6) * band(az, -1.5, 0.11) * upright;
-              c += vec3(1.7) * band(az, 1.72, 0.07) * upright;
-              c -= vec3(0.3) * band(az, 2.5, 0.28) * upright;
-              gl_FragColor = vec4(max(c, vec3(0.0)) * uDim, 1.0);
+              vec3 lo = mix(vec3(0.62, 0.64, 0.74), vec3(0.08, 0.09, 0.17), uDark);
+              vec3 hi = mix(vec3(0.95, 0.96, 1.0), vec3(0.42, 0.45, 0.62), uDark);
+              vec3 c = mix(lo, hi, smoothstep(-0.6, 0.8, d.y));
+              c += vec3(0.75, 0.76, 0.82) * smoothstep(-0.2, 1.0, d.z) * 0.9;       // front fill: a bright face
+              c += vec3(3.2) * lobe(d, vec3(-0.55, 0.65, 0.6), 0.09);              // key softbox
+              c += vec3(2.4) * smoothstep(0.08, 0.0, abs(d.y - 0.62)) * smoothstep(0.1, 0.5, d.z);   // overhead strip
+              c += vec3(1.6) * smoothstep(0.05, 0.0, abs(atan(d.x, d.z) + 0.95)) * smoothstep(-0.3, 0.2, d.y) * (1.0 - smoothstep(0.5, 0.8, d.y)); // side strip
+              c += vec3(1.4, 1.45, 1.6) * lobe(d, vec3(0.75, 0.25, 0.55), 0.06);   // side fill
+              float back = smoothstep(-0.1, -0.7, d.z) * (1.0 - smoothstep(0.1, 0.7, abs(d.y)));
+              c += vec3(0.28, 0.38, 1.0) * back * mix(0.9, 2.0, uDark);            // blue rim
+              gl_FragColor = vec4(c, 1.0);
             }`,
         }),
       ),
     );
-    const target = this.pmrem.fromScene(env, 0.03);
+    const target = this.pmrem.fromScene(env, 0.04);
     env.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
@@ -612,13 +1121,16 @@ export class MomoRenderer {
     if (e === this.expression) return;
     const prev = this.expression;
     this.expression = e;
-    const pose = POSES[e];
-    this.irisTarget.set(pose.iris);
-    if (pose.bob && !this.reduced) this.bob.kick(pose.bob * 2.2);
-    if ((e === "surprised" || e === "listening" || prev === "sleeping") && !this.reduced) {
+    const p = POSES[e];
+    this.ringTarget.set(p.ring);
+    this.act = null;
+    if (this.reduced) return;
+    if (p.bob) this.bob.kick(p.bob * 2.4);
+    if (e === "surprised" || e === "listening" || prev === "sleeping") {
       this.twitchL.kick(-3);
       this.twitchR.kick(-3);
     }
+    for (const x of this.fx) if (p.fx.includes(x.kind)) x.pop.kick(9);
   }
   setTalking(talking: boolean) {
     this.talking = talking;
@@ -626,11 +1138,11 @@ export class MomoRenderer {
   setLevelRef(ref: { current: number }) {
     this.level = ref;
   }
-  /** Normalised pointer direction relative to Momo, each in [-1, 1]. */
+  /** Normalised pointer direction relative to Mikuro, each in [-1, 1]. */
   setPointer(x: number, y: number) {
     this.pointer = [clamp(x, -1, 1), clamp(y, -1, 1)];
   }
-  /** Screen-space flight velocity (px/s) — Momo leans into the motion. */
+  /** Screen-space flight velocity (px/s): Mikuro leans into the motion. */
   setVelocity(vx: number, vy: number) {
     this.velocity = [vx, vy];
   }
@@ -640,17 +1152,20 @@ export class MomoRenderer {
   }
   private dress(id: OutfitId, background: boolean) {
     if (this.disposed || (!this.wardrobe && id === "chrome")) return;
-    this.wardrobe ??= new Wardrobe(this.head, this.chrome);
+    this.wardrobe ??= new Wardrobe(this.head, this.shell);
     const compile = background ? (o: THREE.Object3D) => this.renderer.compileAsync(o, this.camera, this.scene) : null;
     this.wardrobe.wear(id, compile, () => {
       if (this.compiled && !this.running) this.renderer.render(this.scene, this.camera);
     });
   }
+  /** A tap: she hops, squeezes her eyes shut for a moment and flicks her ears. */
   poke() {
     if (this.reduced) return;
-    this.bob.kick(2.4);
+    this.bob.kick(3);
+    this.sway.kick(Math.random() < 0.5 ? -3 : 3);
     this.twitchL.kick(-4);
     this.twitchR.kick(4);
+    if (this.expression === "idle" || this.expression === "blinking") this.act = { kind: "smile", until: this.t + 0.9 };
   }
 
   start() {
@@ -703,13 +1218,20 @@ export class MomoRenderer {
     this.stop();
     this.unfollowOutfit();
     this.wardrobe?.dispose();
+    const textures = new Set<THREE.Texture>();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
       const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-      else mat?.dispose();
+      for (const x of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+        const tm = x as THREE.Material & { map?: THREE.Texture | null };
+        if (tm.map) textures.add(tm.map);
+        x.dispose();
+      }
     });
+    textures.forEach((t) => t.dispose());
+    this.faceTex.dispose();
+    this.glowTex.dispose();
     this.envTargets.dark?.dispose();
     this.envTargets.light?.dispose();
     this.pmrem.dispose();
@@ -723,148 +1245,227 @@ export class MomoRenderer {
   // ---------------------------------------------------------------------
   private update(dt: number) {
     this.t += dt;
-    const pose = POSES[this.expression];
+    const t = this.t;
+    const e = this.expression;
+    const p = POSES[e];
     const s = this.s;
+    const f = this.f;
     const r = this.reduced ? 0.25 : 1;
+    const resting = (e === "idle" || e === "blinking") && !this.talking;
 
-    // Blinking (random, sometimes double) — disabled when eyes are closed
+    // --- Little things she does on her own ------------------------------
+    if (this.act && t > this.act.until) this.act = null;
+    this.nextAct -= dt;
+    if (resting && !this.reduced && this.nextAct <= 0 && !this.act) {
+      const roll = Math.random();
+      if (roll < 0.34) this.act = { kind: "look", until: t + 0.8 + Math.random() * 0.8, gaze: [Math.random() * 1.8 - 0.9, Math.random() * 1.2 - 0.4] };
+      else if (roll < 0.55) this.act = { kind: "tilt", until: t + 1.4, side: Math.random() < 0.5 ? -1 : 1 };
+      else if (roll < 0.72) this.act = { kind: "wink", until: t + 0.35, side: Math.random() < 0.5 ? -1 : 1 };
+      else if (roll < 0.86) this.act = { kind: "smile", until: t + 1.1 };
+      else {
+        this.bob.kick(2.6);
+        this.twitchL.kick(-3);
+      }
+      this.nextAct = 3 + Math.random() * 4.5;
+    }
+    const act = this.act;
+
+    // --- Blinks (random, sometimes double); a wink closes one eye -------
     this.nextBlink -= dt;
-    if (this.nextBlink <= 0 && pose.lidUp < 0.6) {
-      this.blinkTarget = 1;
-      this.nextBlink = this.expression === "blinking" ? 0.9 : 2 + Math.random() * 4;
+    if (this.nextBlink <= 0 && p.open > 0.4 && p.visor < 0.5) {
+      this.blinkTarget = [1, 1];
+      this.nextBlink = e === "blinking" ? 0.9 : 2 + Math.random() * 4;
       if (Math.random() < 0.18) this.nextBlink = 0.28;
     }
-    this.blink = damp(this.blink, this.blinkTarget, 38, dt);
-    if (this.blinkTarget === 1 && this.blink > 0.93) this.blinkTarget = 0;
+    if (act?.kind === "wink") this.blinkTarget = act.side === -1 ? [1, this.blinkTarget[1]] : [this.blinkTarget[0], 1];
+    this.blinkL = damp(this.blinkL, this.blinkTarget[0], 34, dt);
+    this.blinkR = damp(this.blinkR, this.blinkTarget[1], 34, dt);
+    if (act?.kind !== "wink") {
+      if (this.blinkL > 0.93) this.blinkTarget[0] = 0;
+      if (this.blinkR > 0.93) this.blinkTarget[1] = 0;
+    }
+    // LED visor "blink"
+    this.nextLedBlink -= dt;
+    if (this.nextLedBlink <= 0) {
+      this.ledBlink = 1;
+      this.nextLedBlink = 2.2 + Math.random() * 2.5;
+    }
+    this.ledBlink = Math.max(0, this.ledBlink - dt * 7);
 
-    // Random ear twitch
+    // --- Ear twitches, hops ---------------------------------------------
     this.nextTwitch -= dt;
-    if (this.nextTwitch <= 0 && !this.reduced && this.expression !== "sleeping") {
+    if (this.nextTwitch <= 0 && !this.reduced && e !== "sleeping") {
       (Math.random() < 0.5 ? this.twitchL : this.twitchR).kick(Math.random() < 0.5 ? -5 : 5);
       this.nextTwitch = 3 + Math.random() * 6;
     }
-
-    // Talking → mouth
-    let mouthTarget = 0;
-    if (this.talking || this.expression === "talking") {
-      const lvl = this.level.current;
-      mouthTarget =
-        lvl >= 0
-          ? clamp(lvl, 0, 1)
-          : 0.25 + 0.55 * Math.abs(Math.sin(this.t * 9.3)) * (0.55 + 0.45 * Math.sin(this.t * 3.7));
+    this.nextHop -= dt;
+    if (p.hop && !this.reduced && this.nextHop <= 0) {
+      this.bob.kick(2.2 + Math.random());
+      this.nextHop = 0.5 + Math.random() * 0.25;
     }
 
-    // Character business: yawn, stretch, coffee
-    const acting = this.expression;
-    s.yawn = damp(s.yawn, acting === "yawning" ? 1 : 0, acting === "yawning" ? 3.2 : 7, dt);
-    s.stretch = damp(s.stretch, acting === "stretching" ? 1 : 0, 3.4, dt);
-    s.mug = damp(s.mug, acting === "coffee" ? 1 : 0, 6, dt);
-    mouthTarget = Math.max(mouthTarget, s.yawn);
+    // --- Mouth: talking, yawning ----------------------------------------
+    let talkTarget = 0;
+    if (this.talking || e === "talking") {
+      const lvl = this.level.current;
+      talkTarget = lvl >= 0 ? clamp(lvl, 0, 1) : 0.2 + 0.55 * Math.abs(Math.sin(t * 9.3)) * (0.55 + 0.45 * Math.sin(t * 3.7));
+    }
+    s.talk = damp(s.talk, talkTarget, 22, dt);
+    s.yawn = damp(s.yawn, e === "yawning" ? 1 : 0, e === "yawning" ? 3.2 : 7, dt);
+    s.stretch = damp(s.stretch, e === "stretching" ? 1 : 0, 3.4, dt);
+    s.mug = damp(s.mug, e === "coffee" ? 1 : 0, 6, dt);
     // A sip every few seconds: the mug rises, tips, and the eyes close
-    const sipWave = 0.5 + 0.5 * Math.sin(this.t * 1.5 - 1.2);
-    const sip = acting === "coffee" && !this.reduced ? clamp((sipWave - 0.62) / 0.26, 0, 1) : 0;
+    const sipWave = 0.5 + 0.5 * Math.sin(t * 1.5 - 1.2);
+    const sip = e === "coffee" && !this.reduced ? clamp((sipWave - 0.62) / 0.26, 0, 1) : 0;
     const sipEase = sip * sip * (3 - 2 * sip);
 
-    // Ease every parameter toward its pose
-    const k = 7;
-    s.lidUp = damp(s.lidUp, pose.lidUp, k, dt);
-    s.lidLow = damp(s.lidLow, pose.lidLow, k, dt);
-    s.eyeScale = damp(s.eyeScale, pose.eyeScale, 9, dt);
-    s.tilt = damp(s.tilt, pose.tilt * r, 5, dt);
-    s.pitch = damp(s.pitch, pose.pitch * r, 5, dt);
-    s.earSpread = damp(s.earSpread, pose.earSpread, 8, dt);
-    s.earFold = damp(s.earFold, pose.earFold, 8, dt);
-    s.earAsym = damp(s.earAsym, pose.earAsym, 6, dt);
-    s.glow = damp(s.glow, pose.glow, 6, dt);
-    s.blush = damp(s.blush, pose.blush, 4, dt);
-    s.pupil = damp(s.pupil, pose.pupil, 8, dt);
-    s.mouth = damp(s.mouth, mouthTarget, 22, dt);
-    s.angry = damp(s.angry, this.expression === "angry" ? 1 : 0, 9, dt);
-    this.iris.lerp(this.irisTarget, 1 - Math.exp(-6 * dt));
+    // --- Face toward its pose --------------------------------------------
+    const smile = act?.kind === "smile";
+    const k = 9;
+    f.open = damp(f.open, smile ? 0 : Math.min(p.open, 1 - sipEase), k, dt);
+    f.arc = damp(f.arc, smile ? 1 : p.arc, k, dt);
+    f.squeeze = damp(f.squeeze, p.squeeze, 12, dt);
+    f.eyeScale = damp(f.eyeScale, p.eyeScale, 10, dt);
+    f.asym = damp(f.asym, p.asym, 7, dt);
+    f.brow = damp(f.brow, p.brow, 9, dt);
+    f.w = damp(f.w, p.w, 10, dt);
+    f.mouth = damp(f.mouth, Math.max(smile ? 0.3 : p.mouth, s.talk * 0.8, s.yawn), 18, dt);
+    f.round = damp(f.round, s.talk > p.mouth ? 0.45 : p.round, 10, dt);
+    f.blush = damp(f.blush, smile ? Math.max(0.6, p.blush) : p.blush, 4, dt);
+    f.visor = damp(f.visor, p.visor, 8, dt);
+    // Gaze: the pose's, an idle glance, or the pointer, with tiny saccades
+    const [px, py] = p.gaze ?? act?.gaze ?? this.pointer;
+    const jitter = this.reduced ? 0 : Math.sin(t * 7.3) * Math.sin(t * 2.9) * 0.04;
+    f.gx = damp(f.gx, clamp(px, -1, 1) + jitter, 14, dt);
+    f.gy = damp(f.gy, clamp(-py, -1, 1) * 0.9 + jitter * 0.5, 14, dt);
+    this.drawFace();
 
-    // Gaze & head follow the pointer (or the pose's fixed gaze)
-    const [px, py] = pose.gaze ?? this.pointer;
-    s.gx = damp(s.gx, px, 10, dt);
-    s.gy = damp(s.gy, py, 10, dt);
-    s.yaw = damp(s.yaw, this.pointer[0] * 0.3 * r, 4, dt);
+    // --- Body pose --------------------------------------------------------
+    const tiltAct = act?.kind === "tilt" ? (act.side ?? 1) * 0.2 : 0;
+    s.tilt = damp(s.tilt, (p.tilt + tiltAct) * r, 5, dt);
+    s.pitch = damp(s.pitch, p.pitch * r, 5, dt);
+    s.earSpread = damp(s.earSpread, p.earSpread, 8, dt);
+    s.earFold = damp(s.earFold, p.earFold, 8, dt);
+    s.earAsym = damp(s.earAsym, p.earAsym, 6, dt);
+    s.glow = damp(s.glow, p.glow, 5, dt);
+    s.angry = damp(s.angry, e === "angry" ? 1 : 0, 9, dt);
+    this.ring.lerp(this.ringTarget, 1 - Math.exp(-5 * dt));
+    s.yaw = damp(s.yaw, this.pointer[0] * 0.38 * r, 4, dt);
 
     // Flight lean
     const [vx, vy] = this.velocity;
     s.leanZ = damp(s.leanZ, clamp(-vx / 3200, -0.22, 0.22) * r, 6, dt);
     s.leanX = damp(s.leanX, clamp(vy / 4000, -0.16, 0.16) * r, 6, dt);
 
-    // Idle life: layered sines (cheap pseudo-noise)
-    const t = this.t;
-    const sway = pose.sway * r;
-    const idleY = (Math.sin(t * 0.9) * 0.6 + Math.sin(t * 2.1 + 1) * 0.25) * 0.035 * sway;
-    const idleRot = (Math.sin(t * 0.7 + 2) * 0.5 + Math.sin(t * 1.6) * 0.2) * 0.05 * sway;
-    const breathe = 1 + Math.sin(t * (this.expression === "sleeping" ? 1.4 : 2.2)) * 0.008 * (this.reduced ? 0.3 : 1);
-    const talkNod = s.mouth * 0.05;
+    // Idle life: a slow float, a gentle sway, breathing
+    const sway = p.sway * r;
+    const floatY = (Math.sin(t * 1.3) * 0.7 + Math.sin(t * 2.3 + 1) * 0.3) * 0.06 * sway;
+    const idleRot = (Math.sin(t * 0.8 + 2) * 0.5 + Math.sin(t * 1.7) * 0.25) * 0.06 * sway;
+    const happySway = (e === "happy" || e === "excited" ? Math.sin(t * 4.2) * 0.07 : 0) * r;
+    const breathe = 1 + Math.sin(t * (e === "sleeping" ? 1.4 : 2.2)) * 0.012 * r;
+    const talkNod = s.talk * 0.06;
 
     const bob = this.bob.step(0, dt);
+    const swayK = this.sway.step(0, dt);
     this.root.rotation.z = s.leanZ;
     this.root.rotation.x = s.leanX;
-    this.head.position.y = idleY + bob * 0.09;
+    this.head.position.y = floatY + bob * 0.1;
     this.head.rotation.set(
-      s.pitch + this.pointer[1] * 0.16 * r + talkNod + idleRot * 0.4,
+      s.pitch + this.pointer[1] * 0.18 * r + talkNod + idleRot * 0.35,
       s.yaw + idleRot,
-      // Angry: a small furious tremble
-      s.tilt + idleRot * 0.6 + s.angry * Math.sin(t * 41) * 0.018 * r,
+      s.tilt + idleRot * 0.6 + happySway + swayK * 0.05 + s.angry * Math.sin(t * 41) * 0.02 * r,
     );
-    // Squash and stretch keeps the volume roughly constant, like a soft body
-    const pull = s.stretch * (0.075 + Math.sin(t * 3) * 0.012) * r + s.yawn * 0.025 * r;
-    this.head.scale.set(breathe * (1 - pull * 0.7), breathe * (1 + pull), breathe * (1 - pull * 0.35));
+    // Squash and stretch from the hop's speed, keeping the volume about the same
+    const v = clamp(this.bob.v * 0.035, -0.14, 0.14) * r;
+    const pull = s.stretch * (0.08 + Math.sin(t * 3) * 0.012) * r + s.yawn * 0.03 * r;
+    const sy = breathe * (1 + v + pull);
+    const sx = breathe / Math.sqrt(1 + v) * (1 - pull * 0.6);
+    this.head.scale.set(sx, sy, sx);
 
-    // Reflections drift slowly and respond to the cursor: the highlights feel alive
-    this.liquidTime.value = t;
-    s.envYaw = damp(s.envYaw, this.pointer[0] * 0.55 * r, 2.4, dt);
-    s.envPitch = damp(s.envPitch, this.pointer[1] * 0.22 * r, 2.4, dt);
-    this.scene.environmentRotation.set(s.envPitch, s.envYaw + (this.reduced ? 0 : Math.sin(t * 0.13) * 0.5), 0);
+    // Reflections drift slowly and respond to the cursor
+    s.envYaw = damp(s.envYaw, this.pointer[0] * 0.5 * r, 2.4, dt);
+    s.envPitch = damp(s.envPitch, this.pointer[1] * 0.2 * r, 2.4, dt);
+    this.scene.environmentRotation.set(s.envPitch, s.envYaw + (this.reduced ? 0 : Math.sin(t * 0.13) * 0.4), 0);
+
+    // Ears: pose + twitch + a floppy lag behind the hops
+    const twL = this.twitchL.step(0, dt);
+    const twR = this.twitchR.step(0, dt);
+    const flop = clamp(-this.bob.v * 0.03, -0.25, 0.25) * r;
+    this.earL.rotation.set(-0.1 - s.earFold - s.earAsym * 0.3 + flop * 0.5, 0.12, 0.36 + s.earSpread + s.earAsym + twL * 0.05 + flop);
+    this.earR.rotation.set(-0.1 - s.earFold + s.earAsym * 0.3 + flop * 0.5, -0.12, -0.36 - s.earSpread - twR * 0.05 - flop);
+    this.earGlow.emissive.copy(this.ring);
+    this.earGlow.emissiveIntensity = (0.55 + 0.4 * s.glow) * (1 + 0.15 * Math.sin(t * 1.7) * r);
+
+    // Headphones: a breathing glow that pulses with her voice, a slowly turning star
+    const pulse = 0.85 + 0.15 * Math.sin(t * 2.1) * r + s.talk * 0.6 + (e === "listening" ? 0.25 * Math.sin(t * 6) * r : 0);
+    this.ringMat.color.copy(this.ring).multiplyScalar(clamp(s.glow * pulse, 0.15, 3));
+    this.starMat.color.copy(this.ring).lerp(new THREE.Color("#ffffff"), 0.55).multiplyScalar(clamp(0.6 + s.glow * 0.5, 0.3, 2.2));
+    s.starSpin += dt * (0.35 + s.talk * 3 + (e === "excited" ? 2 : 0)) * r;
+    for (const ph of this.phones) {
+      ph.star.rotation.z = s.starSpin;
+      ph.ring.scale.setScalar(1 + (e === "listening" ? 0.05 * Math.sin(t * 6) : 0) * r);
+    }
+
+    // Orbit ring, the spark riding it, the glow underneath
+    this.orbitGroup.position.y = -0.42 + this.head.position.y * 0.35;
+    const oa = t * 0.9 * (this.reduced ? 0.2 : 1);
+    this.orbitSpark.position.set(Math.cos(oa) * 1.48, Math.sin(oa) * 1.48, 0);
+    // in the tilted ring's plane, local +y is the front (toward the viewer)
+    const front = Math.sin(oa);
+    this.orbitSpark.material.opacity = front > 0 ? 0.95 : 0.3;
+    this.orbitU.uColor.value.copy(this.ring).multiplyScalar(this.dark ? 1.2 : 0.8);
+    this.haloMat.color.copy(this.ring).multiplyScalar(clamp(s.glow * pulse * 0.7, 0.1, 2));
+    this.backGlow.material.color.copy(this.ring);
+    this.pool.material.color.copy(this.ring);
+    const hover = 1 - clamp(this.head.position.y * 2, -0.4, 0.4);
+    this.pool.scale.set(2.6 * hover, 0.55 * hover, 1);
+
+    // Floating effects
+    for (const x of this.fx) {
+      const on = p.fx.includes(x.kind) && !this.reduced ? 1 : 0;
+      x.amt = damp(x.amt, on, on ? 8 : 9, dt);
+      const pop = x.pop.step(0, dt);
+      x.sprite.visible = x.amt > 0.01;
+      if (!x.sprite.visible) continue;
+      const hy = this.head.position.y;
+      if (x.kind === "bang") {
+        x.sprite.position.set(1.12, 1.0 + hy, 0.2);
+        x.sprite.scale.setScalar(0.46 * (1 + pop * 0.06) * (0.6 + 0.4 * x.amt));
+        x.mat.opacity = x.amt * (0.85 + 0.15 * Math.sin(t * 14));
+        x.mat.rotation = -0.15 + Math.sin(t * 9) * 0.06;
+      } else if (x.kind === "question") {
+        x.sprite.position.set(1.08, 1.05 + hy + Math.sin(t * 2.4) * 0.05, 0.2);
+        x.sprite.scale.setScalar(0.5 * (1 + pop * 0.06) * (0.6 + 0.4 * x.amt));
+        x.mat.opacity = x.amt;
+        x.mat.rotation = 0.18 + Math.sin(t * 1.8) * 0.12;
+      } else if (x.kind === "zzz") {
+        const c = (t * 0.35 + x.phase) % 1;
+        x.sprite.position.set(0.9 + c * 0.45 + Math.sin(c * 7) * 0.05, 0.75 + hy + c * 0.75, 0.2);
+        x.sprite.scale.setScalar((0.18 + c * 0.22) * x.amt);
+        x.mat.opacity = x.amt * Math.sin(c * Math.PI);
+        x.mat.rotation = -0.2 + c * 0.3;
+      } else {
+        const c = (t * 0.55 + x.phase) % 1;
+        const side = x.phase > 0.2 ? -1 : 1;
+        x.sprite.position.set(side * (1.05 + x.phase * 0.2), 0.95 + hy - x.phase * 0.5, 0.25);
+        x.sprite.scale.setScalar(0.3 * Math.sin(c * Math.PI) * x.amt * (1 + pop * 0.05));
+        x.mat.opacity = x.amt;
+        x.mat.rotation = c * 1.2;
+      }
+    }
 
     // Mug
     this.mug.visible = s.mug > 0.015;
     if (this.mug.visible) {
       this.mug.scale.setScalar(s.mug * 0.92);
-      this.mug.position.set(0.68 - sipEase * 0.56, -0.72 + sipEase * 0.2, 0.72 + sipEase * 0.32);
+      this.mug.position.set(0.72 - sipEase * 0.6, -0.72 + sipEase * 0.2, 0.78 + sipEase * 0.3);
       this.mug.rotation.set(sipEase * 0.32, -0.3, sipEase * 0.62);
-      for (const p of this.steam) {
-        const f = (t * 0.42 + p.phase) % 1;
-        p.mesh.position.set(Math.sin(f * 7 + p.phase * 6) * 0.045, 0.27 + f * 0.36, 0);
-        p.mesh.scale.setScalar(0.7 + f * 1.5);
-        p.mat.opacity = Math.sin(f * Math.PI) * 0.26 * (1 - sipEase);
+      for (const st of this.steam) {
+        const c = (t * 0.42 + st.phase) % 1;
+        st.mesh.position.set(Math.sin(c * 7 + st.phase * 6) * 0.045, 0.27 + c * 0.36, 0);
+        st.mesh.scale.setScalar(0.7 + c * 1.5);
+        st.mat.opacity = Math.sin(c * Math.PI) * 0.26 * (1 - sipEase);
       }
     }
-
-    // Ears
-    const twL = this.twitchL.step(0, dt);
-    const twR = this.twitchR.step(0, dt);
-    this.earL.rotation.set(-0.12 - s.earFold - s.earAsym * 0.3, 0.1, 0.5 + s.earSpread + s.earAsym + twL * 0.05);
-    this.earR.rotation.set(-0.12 - s.earFold + s.earAsym * 0.3, -0.1, -0.5 - s.earSpread - twR * 0.05);
-
-    // Eyes
-    const confusedSquint = this.expression === "confused" ? 0.28 : 0;
-    for (const e of this.eyes) {
-      const up = clamp(Math.max(s.lidUp + (e.side === 1 ? confusedSquint : 0), this.blink, sipEase * 0.94), 0, 1);
-      const low = clamp(s.lidLow, 0, 1);
-      // upper lid: −1.45 (open, tipped back) → +1.62 (closed); lower lid mirrors
-      e.lidUp.rotation.x = -1.45 + up * 3.07;
-      e.lidLow.rotation.x = 1.45 - low * 2.3;
-      // Angry: the lids slant down toward the nose, a glare
-      e.lidPivot.rotation.z = -e.side * 0.5 * s.angry;
-      const lashMat = e.lash.material as THREE.MeshStandardMaterial;
-      lashMat.opacity = clamp((up - 0.8) / 0.15, 0, 1);
-      e.lash.visible = lashMat.opacity > 0.01;
-      e.group.scale.set(s.eyeScale, 1.16 * s.eyeScale, s.eyeScale);
-      e.iris.position.x = s.gx * 0.045;
-      e.iris.position.y = s.gy * -0.04;
-      e.irisMat.color.copy(this.iris).multiplyScalar(0.32 + s.glow * 0.22);
-      e.pupil.scale.set(0.9 * s.pupil, 1.15 * (0.85 + s.pupil * 0.15), 1);
-    }
-
-    // Mouth
-    this.mouthOpen.scale.set(1 + s.mouth * 0.2 + s.yawn * 0.3, 0.05 + s.mouth * 0.95 + s.yawn * 0.75, 1);
-    this.mouthOpen.visible = s.mouth > 0.03;
-
-    for (const b of this.blush) b.opacity = s.blush * 0.55;
   }
 }

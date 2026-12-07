@@ -15,7 +15,7 @@ export function MomoHead({
   levelRef,
   className = "",
   trackPointer = true,
-  label = "Mikuro, the liquid-chrome cat",
+  label = "Mikuro, the cat with glowing headphones",
   onReady,
 }: {
   expression: Expression;
