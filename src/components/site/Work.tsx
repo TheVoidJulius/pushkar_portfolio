@@ -6,35 +6,42 @@ import type { Project } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp, SectionPill } from "./Chrome";
 import { Cover, ProjectDialog } from "./Projects";
-import { WarpProjects } from "./warp/WarpProjects";
+import { ArcProjects } from "./arc/ArcProjects";
+import { ProjectIndex } from "./arc/ProjectIndex";
+import { Scribble } from "./Scribble";
 
 export function Work({ projects, showAssistant }: { projects: Project[]; showAssistant: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const closeDialog = useCallback(() => setOpenId(null), []);
   const open = projects.find((p) => p.id === openId) ?? null;
-  // The warp carousel needs WebGL and motion; otherwise a calm grid shows the same projects
+  // The arc stage needs WebGL 2 and motion; otherwise a calm grid shows the same projects
   const reduce = useReducedMotion();
-  const [warpFailed, setWarpFailed] = useState(false);
-  const onWarpFail = useCallback(() => setWarpFailed(true), []);
-  const useWarp = !reduce && !warpFailed;
+  const [arcFailed, setArcFailed] = useState(false);
+  const onArcFail = useCallback(() => setArcFailed(true), []);
+  const useArc = !reduce && !arcFailed;
 
   return (
     <section id="work" aria-labelledby="work-title" className="pt-28 md:pt-40">
       <div className="container-page flex flex-col items-center gap-14 text-center">
         {showAssistant && <MomoLine id="work" size={104} className="text-left" />}
-        <FadeUp>
+        <FadeUp className="flex flex-col items-center gap-5">
           <h2 id="work-title">
             <SectionPill n={1}>Projects</SectionPill>
           </h2>
+          <p className="max-w-2xl text-balance text-[clamp(1.6rem,3.4vw,2.6rem)] leading-[1.12] font-medium tracking-tight text-ink">
+            Things I&apos;ve built, broken and <Scribble variant="double">shipped.</Scribble>
+          </p>
+          <p className="max-w-md text-[15px] text-ink-3">Scroll to glide through them, drag to spin the strip, click one to open it.</p>
         </FadeUp>
       </div>
 
       {projects.length === 0 ? (
         <p className="container-page mt-10 pb-28 text-center text-ink-3 md:pb-40">New projects are on their way.</p>
-      ) : useWarp ? (
-        <WarpProjects projects={projects} onOpen={setOpenId} onFail={onWarpFail} />
       ) : (
-        <ProjectGrid projects={projects} onOpen={setOpenId} />
+        <>
+          {useArc ? <ArcProjects projects={projects} onOpen={setOpenId} onFail={onArcFail} /> : <ProjectGrid projects={projects} onOpen={setOpenId} />}
+          <ProjectIndex projects={projects} onOpen={setOpenId} />
+        </>
       )}
 
       <AnimatePresence>{open && <ProjectDialog p={open} onClose={closeDialog} />}</AnimatePresence>

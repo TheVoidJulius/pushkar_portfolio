@@ -12,6 +12,7 @@ Used in:
 - `src/components/site/footer/VisitorCounter.tsx`: the odometer digits are adapted from `components/landing/visitor-counter-odometer.tsx`
 - `src/components/site/Scribble.tsx`: adapted from `components/landing/writing-underline.tsx`
 - `src/components/site/footer/Campfire.tsx`, `Signature.tsx` and the word-by-word footer note in `SnowHouse.tsx`: the ideas come from `components/landing/campfire.tsx`, `signature.tsx` and `footer.tsx`; the drawings, the synthesised crackle and the code are our own (no artwork, signature path or audio from that repository is used)
+- `src/components/site/arc/ProjectIndex.tsx`: the grouped list with folder icons, paper labels and the hover preview is adapted from `components/project-explorer.tsx`
 - `public/images/books/`: book cover and spine images from that repository's `public/images/books` (the cover artwork belongs to each book's publisher)
 
 ```
@@ -37,6 +38,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ArcGallery
+
+`src/components/site/arc/ArcGallery.tsx` started from an arc gallery WebGL component that the site owner supplied; it was reworked for this site (scroll-pinned progress instead of a wheel hijack, theme colours, focus rim, shared frame clock).
 
 ## react-icons
 
