@@ -42,3 +42,6 @@ next-env.d.ts
 
 # allow the template
 !.env.example
+
+# private notes, kept off GitHub
+docs/ADMIN-SETUP.md
