@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
+import { motion } from "motion/react";
+import { SiLeetcode } from "react-icons/si";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GitHubActivity as Activity } from "@/lib/github";
 import { useAssistant } from "../momo/AssistantProvider";
@@ -13,7 +15,21 @@ import { SOCIAL_LINES } from "./social/lines";
 import { useFestival } from "./useFestival";
 import { SocialIcon } from "./icons";
 
-type State = { status: "idle" | "loading" } | { status: "ready"; data: Activity } | { status: "error" };
+type Tree = Pick<Activity, "user" | "profileUrl" | "contributions" | "updatedAt">;
+type State = { status: "idle" | "loading" } | { status: "ready"; data: Tree } | { status: "error" };
+type Source = "github" | "leetcode";
+
+const SOURCES: Record<Source, { label: string; api: string; unit: { one: string; pads: string }; bloom?: readonly string[]; fallback: string }> = {
+  github: { label: "GitHub", api: "/api/github", unit: { one: "contribution", pads: "commits" }, fallback: "https://github.com/TheVoidJulius" },
+  leetcode: {
+    label: "LeetCode",
+    api: "/api/leetcode",
+    unit: { one: "submission", pads: "solves" },
+    // LeetCode's amber and orange in the blossoms
+    bloom: ["#ffd27a", "#ffa116", "#fff1cf"],
+    fallback: "https://leetcode.com/u/pushkar02panwar/",
+  },
+};
 
 const ago = (iso: string) => {
   const mins = Math.round((Date.now() - +new Date(iso)) / 60_000);
@@ -31,35 +47,47 @@ const ago = (iso: string) => {
 export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
   const festival = useFestival();
   const ref = useRef<HTMLElement>(null);
-  const [state, setState] = useState<State>({ status: "idle" });
+  const [source, setSource] = useState<Source>("github");
+  const [near, setNear] = useState(false);
+  const [trees, setTrees] = useState<Record<Source, State>>({ github: { status: "idle" }, leetcode: { status: "idle" } });
+  const state = trees[source];
 
+  // Data loads only as the section approaches
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let cancelled = false;
     const io = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return;
         io.disconnect();
-        setState({ status: "loading" });
-        fetch("/api/github")
-          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-          .then((data: Activity) => !cancelled && setState({ status: "ready", data }))
-          .catch(() => !cancelled && setState({ status: "error" }));
+        setNear(true);
       },
       { rootMargin: "600px 0px" },
     );
     io.observe(el);
-    return () => {
-      cancelled = true;
-      io.disconnect();
-    };
+    return () => io.disconnect();
   }, []);
 
+  // Each tree's history, fetched the first time it is shown
+  const want = near && trees[source].status === "idle";
+  useEffect(() => {
+    if (!want) return;
+    const src = source;
+    let cancelled = false;
+    fetch(SOURCES[src].api)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data: Tree) => !cancelled && setTrees((t) => ({ ...t, [src]: { status: "ready", data } })))
+      .catch(() => !cancelled && setTrees((t) => ({ ...t, [src]: { status: "error" } })));
+    return () => {
+      cancelled = true;
+    };
+  }, [want, source]);
+
   const data = state.status === "ready" ? state.data : null;
+  const meta = SOURCES[source];
 
   /* water the tree */
-  const bonsai = useBonsai(state.status !== "idle");
+  const bonsai = useBonsai(near);
   const { showQuip } = useAssistant();
   const [picking, setPicking] = useState(false);
   const [pour, setPour] = useState(0);
@@ -101,11 +129,13 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
               <SectionPill n={4}>GitHub</SectionPill>
             </h2>
             <p className="mt-6 max-w-md text-[22px] leading-snug font-medium tracking-[-0.02em] text-ink md:text-[26px]">
-              A year of commits, grown into a <Scribble>bonsai.</Scribble>
+              A year of {source === "github" ? "commits" : "LeetCode"}, grown into a <Scribble>bonsai.</Scribble>
             </p>
             <p className="mt-4 max-w-md text-ink-3">
-              Every branch tip is a week, oldest on the left. Commits grow the leaves, a commit every day of the week makes it
-              blossom, and quiet weeks stay bare. The season follows the calendar. Hover or tap the tree to read a week.
+              {source === "github"
+                ? "Every branch tip is a week, oldest on the left. Commits grow the leaves, a commit every day of the week makes it blossom, and quiet weeks stay bare."
+                : "The same tree, grown from LeetCode instead: every branch tip is a week of submissions, a solve every day of the week makes it blossom, and quiet weeks stay bare."}{" "}
+              The season follows the calendar. Hover or tap the tree to read a week.
             </p>
 
             {data && year && (
@@ -126,13 +156,13 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <a
-                href={data?.profileUrl ?? "https://github.com/TheVoidJulius"}
+                href={data?.profileUrl ?? meta.fallback}
                 target="_blank"
                 rel="noreferrer me"
                 className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90"
               >
-                <SocialIcon platform="github" className="size-[17px]" />
-                {data ? `@${data.user}` : "GitHub"}
+                {source === "github" ? <SocialIcon platform="github" className="size-[17px]" /> : <SiLeetcode className="size-[17px]" aria-hidden />}
+                {data ? `@${data.user}` : meta.label}
                 <ArrowUpRight className="size-4" />
               </a>
               {data && <span className="font-mono text-[12px] text-ink-3">updated {ago(data.updatedAt)}</span>}
@@ -181,17 +211,39 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
           </FadeUp>
         </div>
 
-        <FadeUp className="flex justify-center md:justify-end">
+        <FadeUp className="flex flex-col items-center gap-3 md:items-end">
+          <div role="tablist" aria-label="Which tree" className="flex w-full max-w-[560px] gap-1 rounded-full bg-surface p-1 ring-1 ring-line">
+            {(Object.keys(SOURCES) as Source[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={source === k}
+                onClick={() => setSource(k)}
+                className="relative flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-[14px] transition"
+              >
+                {source === k && (
+                  <motion.span layoutId="bonsai-source" className="absolute inset-0 rounded-full bg-bg shadow-[var(--shadow-sm)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                )}
+                <span className={`relative flex items-center gap-2 ${source === k ? "text-ink" : "text-ink-3"}`}>
+                  {k === "github" ? <SocialIcon platform="github" className="size-4" /> : <SiLeetcode className="size-4" style={{ color: source === k ? "#ffa116" : undefined }} aria-hidden />}
+                  {SOURCES[k].label} tree
+                </span>
+              </button>
+            ))}
+          </div>
           {data ? (
             <CommitBonsai
+              key={source}
               contributions={data.contributions}
               seed={data.user}
               weeks={52}
-              label={`${data.user}'s bonsai`}
+              label={`${data.user}'s ${meta.label} bonsai`}
               waterings={bonsai.items}
               freshId={bonsai.fresh}
               pourKey={pour}
-              bloomTint={festival?.bloom}
+              bloomTint={festival?.bloom ?? meta.bloom}
+              unit={meta.unit}
             />
           ) : (
             <div
@@ -200,7 +252,7 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
             >
               {state.status === "error" ? (
                 <p>
-                  The bonsai couldn&apos;t reach GitHub just now.
+                  The bonsai couldn&apos;t reach {meta.label} just now.
                   <br />
                   The full history is on the profile.
                 </p>

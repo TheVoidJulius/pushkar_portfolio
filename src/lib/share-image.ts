@@ -2,7 +2,7 @@
 // A designed 1200×630 poster instead of the profile photo, which crops badly in link cards.
 // Bump the file name when the poster changes: chat apps cache previews by image URL.
 export const SHARE_IMAGE = {
-  url: "/og/portfolio-poster-v1.png",
+  url: "/og/portfolio-poster-v2.png",
   width: 1200,
   height: 630,
   alt: "Pushkar Panwar — Full-Stack & Applied AI Developer, portfolio",

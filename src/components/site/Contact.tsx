@@ -7,7 +7,7 @@ import type { ContactDetails } from "@/lib/types";
 import { ContactSchema } from "@/lib/validation";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp } from "./Chrome";
-import { SnowHouse } from "./footer/SnowHouse";
+import { PlanetFooter } from "./footer/PlanetFooter";
 import { Scribble } from "./Scribble";
 import { SocialIcon } from "./icons";
 import { VisitorMap } from "./social/visitors/VisitorMap";
@@ -104,7 +104,7 @@ export function Contact({
       </div>
 
       </div>
-      <SnowHouse name={name} footerNote={footerNote} />
+      <PlanetFooter name={name} footerNote={footerNote} />
     </footer>
   );
 }
