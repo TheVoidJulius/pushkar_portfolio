@@ -45,6 +45,7 @@ export function ArcProjects({ projects, onOpen, onFail }: { projects: Project[];
           onSelect={select}
           onCenter={setCentre}
           onFail={onFail}
+          parallax={2.2}
           cursor={<ViewCursor />}
           overlay={<Hud p={p} index={centre} n={n} onStep={step} onOpen={() => onOpen(p.id)} />}
         >

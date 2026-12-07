@@ -26,7 +26,8 @@ type Props = {
   split?: number;
   /** The picture's width as a multiple of its height. */
   ratio?: number;
-  /** How far the pictures drift inside their frames as they cross the screen. 0 for none. */
+  /** How far the pictures drift inside their frames as they cross the screen. 0 for none; above 1 the
+   *  pictures are cropped closer so the deeper drift never shows an edge. */
   parallax?: number;
   /** Font weight of the names. */
   titleWeight?: number;
@@ -48,6 +49,8 @@ type Props = {
 };
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/** How close the pictures are cropped for a parallax strength: 1 gives the original 1.18, 2.2 about 1.35. */
+const zoomFor = (parallax: number) => 1.04 + 0.14 * Math.max(0, Math.min(3, parallax));
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -82,6 +85,7 @@ uniform vec4 uImg;
 uniform float uRadius;
 uniform float uPhotoAspect;
 uniform float uPar;
+uniform float uZoom;
 uniform float uSplit;
 uniform float uReveal;
 uniform float uFocus;
@@ -90,12 +94,14 @@ in vec2 vUv;
 in float vBack;
 out vec4 o;
 
-// The photo, cropped to fill its frame with a little extra room, slid sideways by the parallax.
+// The photo, cropped to fill its frame with extra room, slid sideways by the parallax but never past that room.
 vec2 photoUv(vec2 local) {
   float rect = uImg.z / uImg.w;
   vec2 fit = rect > uPhotoAspect ? vec2(1.0, uPhotoAspect / rect) : vec2(rect / uPhotoAspect, 1.0);
-  fit /= 1.18;
-  return (local - 0.5) * fit + 0.5 + vec2(uPar * (1.0 - fit.x) * 0.5, 0.0);
+  // The panel in focus shows nearly all of its picture; off to the sides it zooms in and slides further.
+  float par = clamp(uPar, -1.0, 1.0);
+  fit /= mix(min(uZoom, 1.06), uZoom, abs(par));
+  return (local - 0.5) * fit + 0.5 + vec2(par * (1.0 - fit.x) * 0.5, 0.0);
 }
 
 void main() {
@@ -255,7 +261,7 @@ export function ArcGallery({
       return {
         view: u("uView"), center: u("uCenter"), size: u("uSize"), bend: u("uBend"), dist: u("uDist"), split: u("uSplit"),
         reveal: u("uReveal"), text: u("uText"), photo: u("uPhoto"), img: u("uImg"), radius: u("uRadius"),
-        aspect: u("uPhotoAspect"), par: u("uPar"), focus: u("uFocus"), rim: u("uRim"),
+        aspect: u("uPhotoAspect"), par: u("uPar"), zoom: u("uZoom"), focus: u("uFocus"), rim: u("uRim"),
       };
     };
 
@@ -306,7 +312,7 @@ export function ArcGallery({
     const upload = (i: number) => {
       if (disposed || !size.w) return;
       const img = pictures[i];
-      const tw = Math.min(2048, Math.round(size.w * dpr * 1.3));
+      const tw = Math.min(2048, Math.round(size.w * dpr * Math.max(1.3, zoomFor(settings.current.parallax) * 1.05)));
       if (img && img.complete && img.naturalWidth) {
         aspects[i] = img.naturalWidth / img.naturalHeight;
         const th = Math.round(tw / aspects[i]);
@@ -497,6 +503,7 @@ export function ArcGallery({
       gl.uniform1i(U.photo, 1);
       gl.uniform4f(U.img, 0, size.top, size.w, size.img);
       gl.uniform1f(U.radius, 14);
+      gl.uniform1f(U.zoom, reduced ? 1.04 : zoomFor(parallax));
       gl.uniform3f(U.rim, colors.rim[0], colors.rim[1], colors.rim[2]);
       const cy = -H * 0.02;
       hovered = -1;
@@ -514,7 +521,8 @@ export function ArcGallery({
         const rv = 1 - (1 - t) ** 3;
         if (rv <= 0) continue;
         gl.uniform1f(U.reveal, rv);
-        gl.uniform1f(U.par, reduced ? 0 : clamp(x / (W * 0.5), -1.4, 1.4) * parallax);
+        // The drift eases to its full room by the time a panel is half a screen out.
+        gl.uniform1f(U.par, reduced || !parallax ? 0 : Math.sin(clamp(x / (W * 0.5), -1, 1) * Math.PI * 0.5));
         gl.uniform1f(U.aspect, aspects[i]);
         gl.uniform1f(U.focus, clamp(1 - Math.abs(x) / stepPx));
         gl.activeTexture(gl.TEXTURE1);

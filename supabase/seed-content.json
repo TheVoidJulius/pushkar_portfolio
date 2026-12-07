@@ -47,7 +47,7 @@
       "category": "AI Product · Startup",
       "year": "2026",
       "highlight": "Free early access for the first 20 creators",
-      "image_url": "/placeholders/project-octova.svg",
+      "image_url": "/images/projects/octova.webp",
       "technologies": [
         "Next.js",
         "TypeScript",
@@ -93,7 +93,7 @@
       "category": "AI · Ed-tech",
       "year": "2026",
       "highlight": "Six lessons, six challenges and four algorithm visualizers",
-      "image_url": "/placeholders/project-breakdsa.svg",
+      "image_url": "/images/projects/breakdsa.webp",
       "technologies": [
         "Next.js",
         "React",
@@ -115,7 +115,7 @@
       "category": "AI Tool",
       "year": "2026",
       "highlight": "Two models, one prompt, one human verdict",
-      "image_url": "/placeholders/project-versus.svg",
+      "image_url": "/images/projects/versus.webp",
       "technologies": [
         "Next.js",
         "React",
@@ -137,7 +137,7 @@
       "category": "AI · Voice",
       "year": "2026",
       "highlight": "Streams responses token by token with a live provider status",
-      "image_url": "/placeholders/project-igris.svg",
+      "image_url": "/images/projects/igris.webp",
       "technologies": [
         "Next.js",
         "TypeScript",
@@ -159,7 +159,7 @@
       "category": "Full-Stack · E-commerce",
       "year": "2026",
       "highlight": "Three apps in one: storefront, vendor dashboard and admin panel",
-      "image_url": "/placeholders/project-veloura.svg",
+      "image_url": "/images/projects/veloura.webp",
       "technologies": [
         "React",
         "TypeScript",
@@ -183,7 +183,7 @@
       "category": "Social Impact",
       "year": "2026",
       "highlight": "",
-      "image_url": "/placeholders/project-nivaran.svg",
+      "image_url": "/images/projects/nivaran.webp",
       "technologies": [
         "HTML",
         "CSS",
@@ -204,7 +204,7 @@
       "category": "Student Tool",
       "year": "2026",
       "highlight": "Minor Project I",
-      "image_url": "/placeholders/project-attendance.svg",
+      "image_url": "/images/projects/attendance.webp",
       "technologies": [
         "Python",
         "Flask",
