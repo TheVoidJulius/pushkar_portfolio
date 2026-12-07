@@ -7,6 +7,7 @@ import { SECTION_LABELS, SECTIONS } from "@/lib/assistant/protocol";
 import { lockScroll, scrollToSection } from "@/lib/scroll";
 import { MusicButton } from "../music/MusicPlayer";
 import { NowOrb } from "./NowOrb";
+import { PillNote, SectionSticker } from "./Stickers";
 import { useAssistant } from "../momo/AssistantProvider";
 import { replayIntro } from "./introControl";
 import { ThemePicker, toggleTheme, useFollowSystemTheme, useTheme } from "./ThemeToggle";
@@ -115,6 +116,9 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="text-[17px]">{SECTION_LABELS[id]}</span>
+                    <span className="ml-auto opacity-80 transition group-hover:opacity-100">
+                      <SectionSticker label={SECTION_LABELS[id]} size={24} />
+                    </span>
                   </button>
                 </motion.li>
               ))}
@@ -263,9 +267,11 @@ export function FadeUp({ children, delay = 0, className = "" }: { children: Reac
 /** "01  Projects" */
 export function SectionPill({ n, children }: { n: number; children: React.ReactNode }) {
   return (
-    <p className="section-pill">
+    <p className="section-pill relative">
       <span>{String(n).padStart(2, "0")}</span>
       <span>{children}</span>
+      {typeof children === "string" && <SectionSticker label={children} />}
+      {typeof children === "string" && <PillNote label={children} />}
     </p>
   );
 }
