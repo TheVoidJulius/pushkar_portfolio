@@ -10,6 +10,7 @@ import { SiArxiv, SiCoursera, SiEa, SiMeta } from "react-icons/si";
 import type { NamedStickerProps } from "trazo-stickers";
 import type { ShelfItem, ShelfKind } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
+import { Scribble } from "../Scribble";
 import { STICKERS } from "../Stickers";
 import { Bookshelf } from "./Bookshelf";
 
@@ -228,7 +229,7 @@ export function Shelf({ items, n = 7 }: { items: ShelfItem[]; n?: number }) {
         <h2 id="shelf-title">
           <SectionPill n={n}>Shelf</SectionPill>
         </h2>
-        <p className="max-w-md text-ink-3">What I&apos;ve earned, what I read, and what I keep coming back to.</p>
+        <p className="max-w-md text-ink-3">What I&apos;ve earned, what I read, and what I <Scribble delay={0.6}>keep coming back to.</Scribble></p>
         <div role="tablist" aria-label="Shelf" className="flex gap-1 rounded-full bg-surface p-1 ring-1 ring-line">
           {TABS.map((t) => (
             <button

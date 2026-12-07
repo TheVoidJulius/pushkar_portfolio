@@ -6,9 +6,12 @@ import { SCENE_LINES } from "@/lib/assistant/scenes";
 import { scrollToSection, scrollToY } from "@/lib/scroll";
 import { useAssistant, type StageDirection } from "../../momo/AssistantProvider";
 import { useTheme } from "../ThemeToggle";
+import { Campfire } from "./Campfire";
 import { ChangingRoom } from "./ChangingRoom";
 import { playKnock } from "./knock";
+import { Signature } from "./Signature";
 import { SnowGuestbook } from "./SnowGuestbook";
+import { VisitorCounter } from "./VisitorCounter";
 import type { SceneSpots, SnowScene } from "./SnowScene";
 import { applyOverride, fallbackWeather, weatherJoke, weatherReadout, type Weather } from "./weather";
 
@@ -379,6 +382,7 @@ export function SnowHouse({ name, footerNote }: { name: string; footerNote: stri
         </div>
 
         <ChangingRoom name={mikuro} dim={dim} />
+        <Campfire muted={a.muted} className="absolute bottom-[6.5rem] left-[20%] z-10 hidden sm:flex" />
 
         {/* Where Mikuro walks to: positioned every frame from the 3D scene */}
         <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -468,16 +472,55 @@ export function SnowHouse({ name, footerNote }: { name: string; footerNote: stri
         {phase === "angry" ? `${mikuro} is not happy about being woken up.` : ""}
       </p>
 
-      <div className="container-page flex flex-col gap-3 pb-10 text-[13.5px] text-ink-3 sm:flex-row sm:items-center sm:justify-between">
-        <p>
-          © {year} {name}
-          {footerNote ? ` · ${footerNote}` : ""}
-        </p>
-        <button type="button" onClick={() => scrollToSection("hero")} className="font-mono text-[12.5px] transition hover:text-ink">
+      <div className="container-page grid items-end gap-6 pb-10 text-[13.5px] text-ink-3 sm:grid-cols-[1fr_auto_1fr]">
+        <div className="flex flex-col items-start gap-1">
+          <Signature name={name.split(" ")[0] || name} />
+          <p>
+            © {year} {name}
+            {footerNote ? (
+              <>
+                {" · "}
+                <RevealWords text={footerNote} />
+              </>
+            ) : null}
+          </p>
+        </div>
+        <div className="flex justify-start sm:justify-center">
+          <VisitorCounter />
+        </div>
+        <button type="button" onClick={() => scrollToSection("hero")} className="justify-self-start font-mono text-[12.5px] transition hover:text-ink sm:justify-self-end">
           <span className="opacity-50">$</span> back to top ↑
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Words that fade up one by one, out of a soft blur, when they scroll in.
+ * After the footer quote reveal in Aditya Ojha's portfolio (MIT).
+ */
+function RevealWords({ text }: { text: string }) {
+  const words = text.split(" ");
+  return (
+    <span>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words.map((w, i) => (
+          <motion.span
+            key={`${w}-${i}`}
+            className="inline-block"
+            initial={{ opacity: 0, y: 6, filter: "blur(4px)" }}
+            whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            viewport={{ once: true, amount: 1 }}
+            transition={{ duration: 0.6, delay: i * 0.07, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {w}
+            {i < words.length - 1 ? "\u00a0" : ""}
+          </motion.span>
+        ))}
+      </span>
+    </span>
   );
 }
 

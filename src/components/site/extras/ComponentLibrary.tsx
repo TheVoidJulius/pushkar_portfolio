@@ -8,6 +8,7 @@ import data from "@/registry/registry.json";
 import { AgentButtons, CopyCommand, Preview } from "../library/LibraryClient";
 import { CodeBlock } from "../library/CodeBlock";
 import { FadeUp, SectionPill } from "../Chrome";
+import { Scribble } from "../Scribble";
 
 type Item = { name: string; title: string; description: string; dependencies: string[]; tags: string[]; isNew?: boolean };
 const ITEMS = data.items as Item[];
@@ -127,7 +128,7 @@ export function ComponentLibrary({ origin, n }: { origin: string; n: number }) {
         <h2 id="components-title">
           <SectionPill n={n}>Components</SectionPill>
         </h2>
-        <p className="font-display text-[34px] leading-tight tracking-tight md:text-[44px]">drop in. customise. ship.</p>
+        <p className="font-display text-[34px] leading-tight tracking-tight md:text-[44px]">drop in. customise. <Scribble>ship.</Scribble></p>
         <p className="max-w-lg text-ink-3">Little React components I built for my own projects. Live demos, one-command install with the shadcn CLI, and docs your AI agent can follow.</p>
         <div className="w-full max-w-lg text-left">
           <CopyCommand command={install(origin, ITEMS[0].name)} />

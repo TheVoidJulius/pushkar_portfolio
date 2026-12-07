@@ -30,6 +30,23 @@ const readDay = (): { day: string; you: Geo | null } | null => {
 };
 
 let recording: Promise<Geo | null> | null = null;
+let loading: Promise<{ cities: VisitorCity[]; total: number | null }> | null = null;
+
+/** Today's cities and the all-time visit total, fetched once per page view. */
+export function loadVisitors() {
+  loading ??= (async () => {
+    try {
+      const r = await fetch(`/api/visitors${devQuery()}`);
+      const d = r.ok ? ((await r.json()) as { cities?: unknown; total?: unknown }) : null;
+      const cities = Array.isArray(d?.cities) ? (d.cities.filter(isGeo) as VisitorCity[]) : [];
+      const total = typeof d?.total === "number" && Number.isFinite(d.total) && d.total > 0 ? d.total : null;
+      return { cities, total };
+    } catch {
+      return { cities: [], total: null };
+    }
+  })();
+  return loading;
+}
 
 /** Counts this visitor's city at most once per (UTC) day per device. */
 export function recordVisitOnce(): Promise<Geo | null> {
@@ -74,14 +91,8 @@ export function useVisitorCities(active: boolean) {
     let cancelled = false;
     (async () => {
       const mine = await recordVisitOnce();
-      let list: VisitorCity[] = [];
-      try {
-        const r = await fetch(`/api/visitors${devQuery()}`);
-        const d = r.ok ? ((await r.json()) as { cities?: unknown }) : null;
-        if (Array.isArray(d?.cities)) list = d.cities.filter(isGeo) as VisitorCity[];
-      } catch {
-        /* offline: just show the visitor's own city */
-      }
+      // Offline: the list is empty and the visitor just sees their own city
+      let list: VisitorCity[] = (await loadVisitors()).cities;
       // Without Supabase (or before the cache catches up) the visitor still sees their own city
       if (mine && !list.some((c) => c.city === mine.city && c.country === mine.country)) list = [...list, { ...mine, visits: 1 }];
       if (cancelled) return;

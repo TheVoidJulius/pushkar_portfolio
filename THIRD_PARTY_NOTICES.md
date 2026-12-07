@@ -9,6 +9,9 @@ Used in:
 - `src/components/site/extras/Bookshelf.tsx` and `Bookshelf.css`: adapted from `components/ui/bookshelf.tsx`
 - `src/components/site/SectionRail.tsx`: adapted from `components/section-rail.tsx`
 - `src/components/site/Stickers.tsx`: the hand-drawn stickers come from the `trazo-stickers` npm package by the same author (MIT); only its original artwork is used
+- `src/components/site/footer/VisitorCounter.tsx`: the odometer digits are adapted from `components/landing/visitor-counter-odometer.tsx`
+- `src/components/site/Scribble.tsx`: adapted from `components/landing/writing-underline.tsx`
+- `src/components/site/footer/Campfire.tsx`, `Signature.tsx` and the word-by-word footer note in `SnowHouse.tsx`: the ideas come from `components/landing/campfire.tsx`, `signature.tsx` and `footer.tsx`; the drawings, the synthesised crackle and the code are our own (no artwork, signature path or audio from that repository is used)
 - `public/images/books/`: book cover and spine images from that repository's `public/images/books` (the cover artwork belongs to each book's publisher)
 
 ```

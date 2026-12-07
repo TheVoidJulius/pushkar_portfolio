@@ -6,6 +6,7 @@ import type { GitHubActivity as Activity } from "@/lib/github";
 import { useAssistant } from "../momo/AssistantProvider";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp, SectionPill } from "./Chrome";
+import { Scribble } from "./Scribble";
 import { CommitBonsai } from "./github/CommitBonsai";
 import { BLOSSOMS, useBonsai } from "./github/useBonsai";
 import { SOCIAL_LINES } from "./social/lines";
@@ -100,7 +101,7 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
               <SectionPill n={4}>GitHub</SectionPill>
             </h2>
             <p className="mt-6 max-w-md text-[22px] leading-snug font-medium tracking-[-0.02em] text-ink md:text-[26px]">
-              A year of commits, grown into a bonsai.
+              A year of commits, grown into a <Scribble>bonsai.</Scribble>
             </p>
             <p className="mt-4 max-w-md text-ink-3">
               Every branch tip is a week, oldest on the left. Commits grow the leaves, a commit every day of the week makes it
