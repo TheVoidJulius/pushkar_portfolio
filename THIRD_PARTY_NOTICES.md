@@ -51,3 +51,11 @@ By guglielmogiannattasio.it, supplied by the site owner. `src/components/site/na
 ## react-icons
 
 Source: https://github.com/react-icons/react-icons (MIT). Brand marks come from Font Awesome (icons CC BY 4.0) and Simple Icons (CC0); each brand belongs to its owner.
+
+## CircularSplitRoll (21st.dev)
+
+- `src/components/site/skills/CircularSplitRoll.tsx`: adapted from the `CircularSplitRoll` component on 21st.dev, supplied by the site owner. The wheel geometry, focus curve and props follow it; the scroll driver, item windowing and the category rail are our own. Check the component's page on 21st.dev for its licence.
+
+## Skill logos
+
+- `public/skills/*.svg`: colour logos from Devicon (https://github.com/devicons/devicon, MIT); `shadcn.svg` and `openai.svg` from Simple Icons (https://github.com/simple-icons/simple-icons, CC0). Every logo is a trademark of its owner and is shown only to name the tool.

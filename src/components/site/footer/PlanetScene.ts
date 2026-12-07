@@ -10,8 +10,8 @@ import { MAX_SATELLITES, SAT_COLORS, type Satellite } from "./satellites";
  * glow, a moon on a tilted orbit and the satellites visitors launch.
  * Everything is procedural: no model or texture files to download.
  *
- * The scene is drawn small and shown as pixel art: each frame goes to a
- * low-resolution target, then a 4x4 ordered dither snaps every pixel to a
+ * The scene is drawn small and shown as fine pixel art: each frame goes to a
+ * half-resolution target, then a 4x4 ordered dither snaps every pixel to a
  * short palette, and the clock ticks in steps like a flipbook. After the
  * dithered footer Earth in Aditya Ojha's portfolio (MIT).
  *
@@ -183,7 +183,7 @@ async function paintEarth(w: number, h: number) {
       rough[o] = rough[o + 1] = rough[o + 2] = rr * 255;
       rough[o + 3] = 255;
     }
-    if ((y & 63) === 63) await wait();
+    if ((y & 31) === 31) await wait();
   }
   return { color: toTexture(color, w, h, true), rough: toTexture(rough, w, h, false) };
 }
@@ -203,7 +203,7 @@ async function paintClouds(w: number, h: number) {
       px[o] = px[o + 1] = px[o + 2] = 255;
       px[o + 3] = a * 235;
     }
-    if ((y & 63) === 63) await wait();
+    if ((y & 31) === 31) await wait();
   }
   return toTexture(px, w, h, true);
 }
@@ -234,7 +234,7 @@ function paintMoon(w: number, h: number) {
   for (let k = 0; k < 70; k++) {
     const x = rand() * w;
     const y = h * (0.15 + rand() * 0.7);
-    const r = 1.5 + rand() ** 2.5 * 9;
+    const r = (1.5 + rand() ** 2.5 * 9) * (w / 512);
     for (const dx of [-w, 0, w]) {
       ctx.beginPath();
       ctx.arc(x + dx, y, r, 0, TAU);
@@ -308,7 +308,7 @@ function atmosphere(radius: number, back: boolean) {
     depthWrite: false,
     toneMapped: false,
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(radius, 64, 48), mat);
+  return new THREE.Mesh(new THREE.SphereGeometry(radius, 96, 72), mat);
 }
 
 /** One merged, vertex-coloured mesh per craft (x = across, y = away from Earth, z = along the orbit). */
@@ -363,10 +363,12 @@ function craftGeometries() {
 
 /** The flipbook palette, in sRGB (space stays transparent). */
 const PIXEL_PALETTE = [
-  "#0b1d3f", "#133667", "#2370be", "#56a7e6", "#a9dcf9", "#f6fbff",
-  "#7f9bbd", "#c8dcee",
-  "#173d2a", "#2f7444", "#5fae5a", "#a8dc8c", "#e2c486", "#a47a3c",
-  "#4a4743", "#8c8780", "#cfcac0",
+  // sea and sky, night to noon (the in-between shades keep the shading smooth)
+  "#071430", "#0b1d3f", "#122c58", "#133667", "#1b5296", "#2370be", "#3a8bd4", "#56a7e6", "#7fc2f0", "#a9dcf9", "#d3eefc", "#f6fbff",
+  "#7f9bbd", "#a4bdd6", "#c8dcee", "#e3edf6",
+  // land
+  "#10291c", "#173d2a", "#235a37", "#2f7444", "#46914f", "#5fae5a", "#82c672", "#a8dc8c", "#e2c486", "#c9a465", "#a47a3c",
+  "#4a4743", "#6b6862", "#8c8780", "#aea9a0", "#cfcac0",
   "#e0a63c", "#3a5bd0",
   ...SAT_COLORS.map((c) => c.hex),
 ];
@@ -379,7 +381,7 @@ function pixelPass(target: THREE.WebGLRenderTarget) {
   });
   const mat = new THREE.ShaderMaterial({
     defines: { PAL_N: pal.length },
-    uniforms: { tMap: { value: target.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uPal: { value: pal }, uBayer: { value: BAYER }, uSpread: { value: 0.12 } },
+    uniforms: { tMap: { value: target.texture }, uRes: { value: new THREE.Vector2(1, 1) }, uPal: { value: pal }, uBayer: { value: BAYER }, uSpread: { value: 0.075 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -419,9 +421,9 @@ function pixelPass(target: THREE.WebGLRenderTarget) {
 }
 
 /** Screen pixels per art pixel. */
-const PIX = 3;
+const PIX = 2;
 /** The flipbook frame time while nothing is being dragged. */
-const STEP = 1 / 12;
+const STEP = 1 / 18;
 
 type Live = Satellite & { born: number; r: number; w: number; q: THREE.Quaternion };
 
@@ -489,9 +491,9 @@ export class PlanetScene {
     this.scene.add(this.sun, this.hemi, this.world);
 
     const placeholder = new THREE.MeshStandardMaterial({ color: PAL.sea, roughness: 0.6 });
-    this.earth = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), placeholder);
+    this.earth = new THREE.Mesh(new THREE.SphereGeometry(R, 160, 112), placeholder);
     this.clouds = new THREE.Mesh(
-      new THREE.SphereGeometry(R * 1.012, 72, 48),
+      new THREE.SphereGeometry(R * 1.012, 128, 96),
       new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, roughness: 1 }),
     );
     const tilt = new THREE.Group();
@@ -502,7 +504,7 @@ export class PlanetScene {
     this.world.add(tilt, this.halo, this.haze);
 
     // the moon, on a tilted orbit; it keeps one face to the planet
-    this.moon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 48, 32), new THREE.MeshStandardMaterial({ color: "#d9d6cf", roughness: 1 }));
+    this.moon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 64, 48), new THREE.MeshStandardMaterial({ color: "#d9d6cf", roughness: 1 }));
     this.moon.position.set(MOON_ORBIT, 0, 0);
     this.moonPivot.rotation.set(0.21, 0, 0.09);
     this.moonPivot.add(this.moon);
@@ -534,8 +536,8 @@ export class PlanetScene {
     this.world.add(this.ring);
 
     // a few stars, far away
-    const starPos = new Float32Array(700 * 3);
-    for (let i = 0; i < 700; i++) {
+    const starPos = new Float32Array(1400 * 3);
+    for (let i = 0; i < 1400; i++) {
       const u = Math.random() * 2 - 1;
       const a = Math.random() * TAU;
       const s = Math.sqrt(1 - u * u);
@@ -552,8 +554,9 @@ export class PlanetScene {
 
   /** Paints the textures (in small slices, so the page stays responsive) and compiles the shaders. */
   async warm(mobile: boolean) {
-    // the art is shown at a few hundred pixels across: a small map is plenty
-    const [w, h] = mobile ? [768, 384] : [1024, 512];
+    // the art is about 700 pixels across on a laptop and the near view shows half
+    // the globe, so the map needs about 1400 texels around the equator
+    const [w, h] = mobile ? [1024, 512] : [2048, 1024];
     const earth = await paintEarth(w, h);
     const clouds = await paintClouds(w / 2, h / 2);
     if (this.disposed) return;
@@ -561,7 +564,7 @@ export class PlanetScene {
     this.earth.material = new THREE.MeshStandardMaterial({ map: earth.color, roughnessMap: earth.rough, roughness: 1, metalness: 0 });
     Object.assign(this.clouds.material, { map: clouds, opacity: 1, alphaTest: 0.5 });
     this.clouds.material.needsUpdate = true;
-    this.moon.material.map = paintMoon(512, 256);
+    this.moon.material.map = paintMoon(768, 384);
     this.moon.material.needsUpdate = true;
     try {
       await Promise.all([this.renderer.compileAsync(this.scene, this.camera), this.renderer.compileAsync(this.post.scene, this.post.cam)]);
