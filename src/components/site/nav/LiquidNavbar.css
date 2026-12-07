@@ -1,0 +1,431 @@
+/* The liquid navigation pill. Adapted from "Nimbus UI · Liquid Navbar — Waterline"
+   by guglielmogiannattasio.it; see LiquidNavbar.tsx and THIRD_PARTY_NOTICES.md. */
+
+.nimbus-nav {
+  --n-fg: var(--ink);
+  --n-fg-soft: color-mix(in oklab, var(--ink) 60%, transparent);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nimbus-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--bg-elevated) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-md);
+}
+.nimbus-nav[data-tone="dark"] .nimbus-glass {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px var(--line),
+    var(--shadow-md);
+}
+
+.nimbus-water {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  z-index: -1;
+  pointer-events: none;
+}
+.nimbus-nav[data-gl="off"] .nimbus-water {
+  display: none;
+}
+
+/* Without WebGL: a CSS drop moved by the same physics */
+.nimbus-drop {
+  display: none;
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  z-index: -1;
+  border-radius: 999px;
+  pointer-events: none;
+  will-change: transform, width;
+  background:
+    radial-gradient(120% 140% at 30% 0%, rgb(255 255 255 / 0.7), rgb(255 255 255 / 0) 55%), color-mix(in oklab, var(--accent) 14%, var(--bg-elevated));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.9),
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 30%, transparent),
+    0 6px 16px -6px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.nimbus-nav[data-tone="dark"] .nimbus-drop {
+  background:
+    radial-gradient(120% 140% at 30% 0%, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%), color-mix(in oklab, var(--accent) 22%, var(--bg-elevated));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.18),
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent),
+    0 6px 16px -6px rgb(0 0 0 / 0.6);
+}
+.nimbus-nav[data-gl="off"] .nimbus-drop {
+  display: block;
+}
+
+.nimbus-items {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nimbus-item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--n-fg-soft);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.nimbus-item:hover,
+.nimbus-item[aria-current] {
+  color: var(--n-fg);
+}
+.nimbus-item:focus-visible,
+.nimbus-ctl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The site's own controls, inside the pill */
+.nimbus-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--line-strong, var(--line));
+}
+.nimbus-ctl {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  min-width: 38px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--n-fg);
+  white-space: nowrap;
+  transition:
+    background-color 0.2s,
+    transform 0.15s;
+}
+.nimbus-ctl:hover {
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+}
+.nimbus-ctl:active {
+  transform: scale(0.94);
+}
+@media (min-width: 1180px) {
+  .nimbus-ctl-text {
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+/* ---- the little scenes the icons play ---- */
+.nv-ico {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.nv-ico svg {
+  transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.nimbus-item[aria-current] .nv-ico svg {
+  transform: translateY(-1px) scale(1.08);
+}
+.nv-door {
+  fill: transparent;
+}
+
+.nv-ico[data-fx="pop"] svg {
+  animation: nvPop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes nvPop {
+  0% {
+    transform: scale(0.72);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
+.nv-ico[data-fx="plane"] svg {
+  animation: nvPlane 1.15s cubic-bezier(0.55, 0, 0.3, 1) both;
+}
+@keyframes nvPlane {
+  0% {
+    transform: none;
+  }
+  12% {
+    transform: translate(-3px, 2px) rotate(7deg);
+  }
+  42% {
+    transform: translate(64px, -26px) rotate(-24deg) scale(0.9);
+    opacity: 0;
+  }
+  43% {
+    transform: translate(-60px, 16px) rotate(-12deg) scale(0.9);
+    opacity: 0;
+  }
+  58% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate(3px, -1px) rotate(2deg);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+.nv-ico[data-fx="plane"]::after {
+  content: "";
+  position: absolute;
+  left: 55%;
+  top: 48%;
+  height: 2px;
+  width: 46px;
+  border-radius: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  animation: nvTrail 1.15s ease-out both;
+  pointer-events: none;
+}
+@keyframes nvTrail {
+  0%,
+  8% {
+    opacity: 0;
+    transform: rotate(-22deg) scaleX(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: rotate(-22deg) scaleX(1);
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: rotate(-22deg) translateX(30px) scaleX(0.2);
+  }
+}
+
+.nv-ico[data-fx="drop"] svg {
+  animation: nvDrop 0.95s cubic-bezier(0.4, 0, 0.3, 1) both;
+  transform-origin: 50% 100%;
+}
+@keyframes nvDrop {
+  0% {
+    transform: translateY(-1px);
+  }
+  26% {
+    transform: translateY(-13px) scale(0.88, 1.12);
+  }
+  46% {
+    transform: translateY(3px) scale(1.3, 0.68);
+  }
+  62% {
+    transform: translateY(-3px) scale(0.92, 1.08);
+  }
+  80% {
+    transform: translateY(0) scale(1.04, 0.97);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+.nv-ico[data-fx="drop"]::before,
+.nv-ico[data-fx="drop"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+.nv-ico[data-fx="drop"]::before {
+  animation: nvSplashL 0.95s ease-out both;
+}
+.nv-ico[data-fx="drop"]::after {
+  animation: nvSplashR 0.95s ease-out both;
+}
+@keyframes nvSplashL {
+  0%,
+  44% {
+    opacity: 0;
+    transform: none;
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(-5px, -6px);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translate(-11px, 1px) scale(0.4);
+  }
+}
+@keyframes nvSplashR {
+  0%,
+  44% {
+    opacity: 0;
+    transform: none;
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate(5px, -7px);
+  }
+  75%,
+  100% {
+    opacity: 0;
+    transform: translate(12px, 1px) scale(0.4);
+  }
+}
+
+.nv-ico[data-fx="spin"] svg {
+  animation: nvSpin 1s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+@keyframes nvSpin {
+  0% {
+    transform: perspective(80px) rotateY(0);
+  }
+  100% {
+    transform: perspective(80px) rotateY(360deg) translateY(-1px) scale(1.08);
+  }
+}
+
+.nv-ico[data-fx="glow"] svg {
+  animation: nvHop 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  transform-origin: 50% 100%;
+}
+@keyframes nvHop {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-5px) scale(1.04, 0.96);
+  }
+  55% {
+    transform: translateY(0) scale(1.12, 0.88);
+  }
+  75% {
+    transform: translateY(-2px) scale(0.98, 1.04);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+.nv-ico[data-fx="glow"] .nv-door {
+  animation: nvDoor 1.3s ease both;
+}
+@keyframes nvDoor {
+  0% {
+    fill: transparent;
+  }
+  30% {
+    fill: var(--amber, #f5b942);
+  }
+  100% {
+    fill: color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+}
+
+.nv-ico[data-fx="wave"] svg {
+  animation: nvWave 0.9s ease-in-out both;
+  transform-origin: 50% 92%;
+}
+@keyframes nvWave {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: rotate(-15deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+  100% {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
+/* icons only */
+.nimbus-nav[data-compact="true"] .nimbus-item {
+  padding: 0 11px;
+}
+.nimbus-nav[data-compact="true"] .nimbus-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .nimbus-nav {
+    padding: 4px;
+  }
+  .nimbus-item,
+  .nimbus-ctl {
+    height: 38px;
+  }
+  .nimbus-ctl {
+    min-width: 34px;
+  }
+  .nimbus-nav[data-compact="true"] .nimbus-item {
+    padding: 0 9px;
+  }
+  .nimbus-sep {
+    margin: 0 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-ico svg,
+  .nv-ico::before,
+  .nv-ico::after,
+  .nv-door {
+    animation: none !important;
+    transition: none;
+  }
+}
