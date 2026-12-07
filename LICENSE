@@ -26,6 +26,7 @@ What this licence does not cover: the personal media in this repository are
 not part of the Software and are not licensed for reuse. That means the
 photographs of Pushkar Panwar (public/images/pushkar-*), the recorded voice
 lines (public/voice), the music artwork (public/music), which belongs to its
-respective rights holders, and the personal content in
+respective rights holders, the illustration in the share poster
+(public/og/portfolio-poster-v3.jpg, docs/readme/poster.jpg), and the personal content in
 supabase/seed-content.json. Third-party code and assets keep their own
 licences, listed in THIRD_PARTY_NOTICES.md.
