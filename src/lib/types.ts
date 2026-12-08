@@ -193,8 +193,9 @@ export type SupportSettings = {
   price_label: string;
   checkout_url: string | null;
   coffee_url: string | null;
-  /** India: sponsors pay this many rupees by UPI straight to this ID. */
+  /** India: sponsors pay inr_amount by UPI to this ID. Only the admin reads it; visitors get upi_enabled. */
   upi_id?: string | null;
+  upi_enabled?: boolean;
   /** The name UPI apps show as the payee. */
   upi_name?: string;
   inr_amount?: number;

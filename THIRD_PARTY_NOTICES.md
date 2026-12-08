@@ -14,6 +14,7 @@ Used in:
 - `src/components/site/footer/PlanetScene.ts`: the pixel-art look of the footer planet (drawn at low resolution, a 4×4 ordered dither into a short palette, animated in flipbook steps) follows `components/landing/footer-earth.tsx`; the 3D scene, moon, satellites, palette and code are our own
 - `src/components/site/footer/Signature.tsx` and the word-by-word footer note in `PlanetFooter.tsx`: the ideas come from `signature.tsx` and `footer.tsx`; the drawings and the code are our own (no artwork or signature path from that repository is used)
 - `src/components/site/arc/ProjectIndex.tsx`: the grouped list with folder icons, paper labels and the hover preview is adapted from `components/project-explorer.tsx`
+- `src/components/sponsor/SponsorWall.tsx`: the hopping sponsor tiles with one gliding tooltip follow `components/landing/sponsors.tsx`; the "take a seat" tile and the code are our own
 - `public/images/books/`: book cover and spine images from that repository's `public/images/books` (the cover artwork belongs to each book's publisher)
 
 ```
@@ -47,6 +48,10 @@ SOFTWARE.
 ## Nimbus UI · Liquid Navbar ("Waterline")
 
 By guglielmogiannattasio.it, supplied by the site owner. `src/components/site/nav/LiquidNavbar.tsx` and `LiquidNavbar.css` are adapted from it: the water shader, drop physics and icon scenes are its work; the site colours, both themes, the shared frame clock with idle sleep, section links and the controls inside the pill are ours.
+
+## Nimbus UI · Liquid Checkout ("Tidepool")
+
+By guglielmogiannattasio.it, supplied by the site owner. `src/components/sponsor/WaterPass.tsx` takes its idea from it (a payment card filled with water that sloshes as it tilts and fills up as checkout goes on); the cartoon pass, the toon water shader and the code are a rewrite of our own. The checkout layout on `/sponsor` follows its two-column card-and-steps arrangement.
 
 ## react-icons
 

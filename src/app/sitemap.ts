@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { siteOrigin } from "@/lib/origin";
 
-// Reads the request host. The portfolio is one page; /resume is the print view.
+// Reads the request host. The portfolio is one page; /resume is the print view, /sponsor the seats.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -16,5 +16,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     page("", 1, "weekly"),
     page("/resume", 0.8),
+    page("/sponsor", 0.5),
   ];
 }

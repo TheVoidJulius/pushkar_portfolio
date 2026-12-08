@@ -1,13 +1,10 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- sponsor logos from storage */
 
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, ChevronDown, Coffee, Heart, IndianRupee } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Heart } from "lucide-react";
+import Link from "next/link";
 import type { Sponsor, SupportSettings } from "@/lib/types";
 import { FadeUp, SectionPill } from "../Chrome";
-import { SponsorClaim } from "./SponsorClaim";
-import { UpiPay } from "./UpiPay";
 
 export function SponsorAvatar({ s, size = 40 }: { s: Sponsor; size?: number }) {
   const inner = s.logo_url ? (
@@ -31,18 +28,11 @@ export function SponsorAvatar({ s, size = 40 }: { s: Sponsor; size?: number }) {
 
 const USES = ["Keeps the site ad-free", "Pays for hosting and the domain", "Pays for the AI and voice APIs", "Funds the next experiment"];
 
-/** The whole sponsor story on the home page: the pitch, the seats taken, and the claim form. */
+/** The sponsor pitch on the home page. Paying and claiming happen on /sponsor. */
 export function SponsorSection({ sponsors, support, n }: { sponsors: Sponsor[]; support: SupportSettings; n: number }) {
-  const [claiming, setClaiming] = useState(false);
-  const [upi, setUpi] = useState(false);
   if (!support.enabled) return null;
-  const inr = support.inr_amount ?? 300;
-  const hasUpi = Boolean(support.upi_id);
-  const abroad = support.price_label.split("·")[0].trim();
-  const claimNow = () => {
-    setClaiming(true);
-    requestAnimationFrame(() => document.getElementById("sponsor-claim-toggle")?.scrollIntoView({ behavior: "smooth", block: "center" }));
-  };
+  const inr = support.inr_amount ?? 299;
+  const abroad = support.price_label.split("·")[0].trim() || "$5";
 
   return (
     <section id="sponsor" aria-labelledby="sponsor-title" className="container-page py-28 md:py-36">
@@ -60,56 +50,15 @@ export function SponsorSection({ sponsors, support, n }: { sponsors: Sponsor[]; 
           <div className="relative flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="text-[12.5px] tracking-wide text-ink-3 uppercase">One seat</p>
-              {hasUpi ? (
-                <>
-                  <p className="mt-1 text-[32px] font-semibold tracking-tight">
-                    ₹{inr} <span className="text-[18px] font-normal text-ink-3">in India · {abroad} elsewhere</span>
-                  </p>
-                  <p className="text-[14px] text-ink-3">One time. No subscription, no account.</p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-1 text-[32px] font-semibold tracking-tight">{support.price_label}</p>
-                  <p className="text-[14px] text-ink-3">No subscription. No account.</p>
-                </>
-              )}
+              <p className="mt-1 text-[32px] font-semibold tracking-tight">
+                ₹{inr} <span className="text-[18px] font-normal text-ink-3">in India · {abroad} elsewhere</span>
+              </p>
+              <p className="text-[14px] text-ink-3">One time. No subscription, no account.</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {hasUpi && (
-                <button
-                  type="button"
-                  onClick={() => setUpi((x) => !x)}
-                  aria-expanded={upi}
-                  aria-controls="sponsor-upi"
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90"
-                >
-                  <IndianRupee className="size-4" /> Pay ₹{inr} with UPI
-                </button>
-              )}
-              {support.checkout_url ? (
-                <a href={support.checkout_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90">
-                  <Heart className="size-4" /> Take a seat <ArrowUpRight className="size-4" />
-                </a>
-              ) : (
-                !hasUpi &&
-                !support.coffee_url && <span className="inline-flex h-11 items-center rounded-full bg-surface-2 px-5 text-[14.5px] text-ink-3">Payments open soon</span>
-              )}
-              {support.coffee_url && (
-                <a href={support.coffee_url} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[14.5px] transition hover:bg-surface-2">
-                  <Coffee className="size-4" /> {hasUpi ? `${abroad} · Buy me a coffee` : "Buy me a coffee"} <ArrowUpRight className="size-4" />
-                </a>
-              )}
-            </div>
+            <Link href="/sponsor" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90">
+              <Heart className="size-4" /> Take a seat <ArrowRight className="size-4" />
+            </Link>
           </div>
-          <AnimatePresence initial={false}>
-            {hasUpi && upi && (
-              <motion.div id="sponsor-upi" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="relative overflow-hidden">
-                <div className="mt-6 rounded-[20px] bg-bg p-5">
-                  <UpiPay id={support.upi_id!} name={support.upi_name ?? ""} amount={inr} onPaid={claimNow} />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
           <ul className="relative mt-7 grid gap-2 sm:grid-cols-2">
             {USES.map((u) => (
               <li key={u} className="flex items-center gap-2 text-[15px] text-ink-2">
@@ -128,29 +77,6 @@ export function SponsorSection({ sponsors, support, n }: { sponsors: Sponsor[]; 
               </div>
             )}
           </div>
-
-          {support.claim_enabled && (
-            <div className="relative mt-6">
-              <button
-                id="sponsor-claim-toggle"
-                type="button"
-                onClick={() => setClaiming((c) => !c)}
-                aria-expanded={claiming}
-                aria-controls="sponsor-claim"
-                className="inline-flex items-center gap-1.5 text-[14.5px] text-ink-2 underline-offset-4 hover:text-ink hover:underline"
-              >
-                Already paid? Claim your seat <ChevronDown className={`size-4 transition ${claiming ? "rotate-180" : ""}`} />
-              </button>
-              <AnimatePresence initial={false}>
-                {claiming && (
-                  <motion.div id="sponsor-claim" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                    <p className="mt-3 mb-5 text-[14px] text-ink-3">Add the name, link and logo you want shown. It goes up after the next check.</p>
-                    <SponsorClaim />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          )}
         </div>
       </FadeUp>
     </section>

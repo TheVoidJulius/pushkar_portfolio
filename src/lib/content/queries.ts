@@ -93,6 +93,19 @@ const loadRows = cache(async () => {
  */
 const TESTIMONIAL_COLUMNS = "id,name,role,quote,avatar_url,source_url,source,featured,published,submitted,sort_order,created_at,updated_at" as const;
 
+// Visitors never read the UPI ID: it's fetched only when someone presses "Pay with UPI"
+const SUPPORT_COLUMNS = "id,enabled,headline,blurb,price_label,checkout_url,coffee_url,upi_name,inr_amount,upi_enabled,claim_enabled,updated_at" as const;
+
+/**
+ * The database computes upi_enabled; demo content only has the ID. The ID itself
+ * reaches only the admin: visitors get it from /api/sponsor/upi when they press Pay.
+ */
+const withUpiFlag = (s: SupportSettings, asAdmin: boolean): SupportSettings => {
+  const out = { ...s, upi_enabled: s.upi_enabled ?? Boolean(s.upi_id) };
+  if (!asAdmin) delete out.upi_id;
+  return out;
+};
+
 const loadExtras = cache(async (asAdmin: boolean) => {
   const supabase = await createSupabaseServerClient();
   const [testimonials, sponsors, shelf, support] = await Promise.all([
@@ -102,7 +115,7 @@ const loadExtras = cache(async (asAdmin: boolean) => {
       ? supabase.from("sponsors").select("*").order("sort_order").order("created_at")
       : supabase.from("public_sponsors").select("*").order("sort_order").order("created_at"),
     supabase.from("shelf_items").select("*").order("sort_order").order("created_at"),
-    supabase.from("support_settings").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("support_settings").select(asAdmin ? "*" : SUPPORT_COLUMNS).eq("id", 1).maybeSingle(),
   ]);
   const failed = [testimonials, sponsors, shelf, support].find((r) => r.error)?.error;
   if (failed) {
@@ -113,7 +126,7 @@ const loadExtras = cache(async (asAdmin: boolean) => {
     testimonials: (testimonials.data ?? []) as unknown as Testimonial[],
     sponsors: (sponsors.data ?? []) as Sponsor[],
     shelf: (shelf.data ?? []) as ShelfItem[],
-    support: (support.data ?? demoContent.support) as SupportSettings,
+    support: withUpiFlag((support.data ?? demoContent.support) as unknown as SupportSettings, asAdmin),
   };
 });
 
@@ -140,7 +153,7 @@ const emptyExtras = {
 export async function getPortfolioContent(
   opts: { includeDrafts?: boolean } = {},
 ): Promise<{ content: PortfolioContent; source: ContentSource }> {
-  if (!isSupabaseConfigured) return { content: demoContent, source: "demo" };
+  if (!isSupabaseConfigured) return { content: { ...demoContent, support: withUpiFlag(demoContent.support, false) }, source: "demo" };
 
   const includeDrafts = Boolean(opts.includeDrafts);
   const [{ site, profile, about, contact, assistant, projects, categories, skills, experiences }, extras] = await Promise.all([
