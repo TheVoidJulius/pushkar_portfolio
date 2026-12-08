@@ -6,7 +6,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import type { Sponsor, SupportSettings } from "@/lib/types";
 import { SponsorClaim } from "../site/extras/SponsorClaim";
 import { UpiPay } from "../site/extras/UpiPay";
-import { SponsorWall } from "./SponsorWall";
+import { SeatCard } from "./SeatCard";
 import { WaterPass, type PassVariant, type WaterPassHandle } from "./WaterPass";
 
 type Stage = "pay" | "claim" | "done";
@@ -58,6 +58,7 @@ export function SponsorPage({
 
   const order: PassVariant[] = region === "intl" ? ["intl", "india"] : ["india", "intl"];
   const amountOf = (v: PassVariant) => (v === "india" ? `₹${inr}` : abroad);
+  const seatNo = sponsors.length + 1;
 
   const choose = (v: PassVariant) => {
     setPlan(v);
@@ -110,20 +111,13 @@ export function SponsorPage({
               ₹{inr} in India · {abroad} elsewhere · one time
             </span>
           </div>
+          <Link href="/#sponsor" className="group mt-6 inline-flex items-center gap-1.5 text-[14px] text-ink-3 transition hover:text-ink">
+            {sponsors.length ? `${sponsors.length} ${sponsors.length === 1 ? "person is" : "people are"} on the wall` : "The wall is empty. Be the first name up there"}
+            <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
+          </Link>
         </div>
         <div className="flex justify-center md:justify-end">
-          <WaterPass variant={region === "intl" ? "intl" : "india"} amount={region === "intl" ? abroad : `₹${inr}`} holder="" width={heroW} level={0.42} />
-        </div>
-      </section>
-
-      {/* The wall */}
-      <section className="container-page border-t border-dashed border-line-strong py-16">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-[22px] font-semibold tracking-tight">The wall</h2>
-          <p className="text-[14px] text-ink-3">{sponsors.length ? `Kept alive by ${sponsors.length} ${sponsors.length === 1 ? "person" : "people"}` : "Every seat is open. Be the first name up here."}</p>
-        </div>
-        <div className="mt-8">
-          <SponsorWall sponsors={sponsors} onTakeSeat={() => document.getElementById("plans")?.scrollIntoView({ behavior: "smooth" })} />
+          <WaterPass variant={region === "intl" ? "intl" : "india"} amount={region === "intl" ? abroad : `₹${inr}`} holder="" width={heroW} level={0.42} seat={seatNo} />
         </div>
       </section>
 
@@ -132,47 +126,19 @@ export function SponsorPage({
         <h2 className="text-[22px] font-semibold tracking-tight">Pick your seat</h2>
         <p className="mt-2 text-[14.5px] text-ink-3">Same seat, two ways to pay. {region && "We've put the one for where you are first."}</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
-          {order.map((v) => {
-            const open = v === "india" ? india : world;
-            const mine = region !== null && ((v === "india" && region === "in") || (v === "intl" && region === "intl"));
-            return (
-              <article
-                key={v}
-                className={`relative flex flex-col rounded-[24px] bg-surface p-6 ring-1 transition md:p-7 ${plan === v ? "ring-2 ring-accent" : "ring-line"}`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <p className="inline-flex items-center gap-2 text-[15px] font-medium">
-                    {v === "india" ? <IndianRupee className="size-4" /> : <Coffee className="size-4" />}
-                    {v === "india" ? "In India" : "Everywhere else"}
-                  </p>
-                  {mine && <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent-text">For you</span>}
-                </div>
-                <p className="mt-5 text-[40px] leading-none font-semibold tracking-tight">{amountOf(v)}</p>
-                <p className="mt-2 text-[14px] text-ink-3">{v === "india" ? "UPI · GPay, PhonePe, Paytm, FamPay" : support.coffee_url ? "Card or PayPal, through Buy Me a Coffee" : "Card, through a secure checkout"}</p>
-                <ul className="mt-6 grid gap-2">
-                  {PERKS.map((p) => (
-                    <li key={p} className="flex items-center gap-2 text-[14.5px] text-ink-2">
-                      <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden /> {p}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  disabled={!open}
-                  onClick={() => choose(v)}
-                  className="mt-7 inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90 disabled:bg-surface-2 disabled:text-ink-3"
-                >
-                  {open ? (
-                    <>
-                      Choose this seat <ArrowRight className="size-4" />
-                    </>
-                  ) : (
-                    "Opens soon"
-                  )}
-                </button>
-              </article>
-            );
-          })}
+          {order.map((v) => (
+            <SeatCard
+              key={v}
+              variant={v}
+              amount={amountOf(v)}
+              method={v === "india" ? "UPI · GPay, PhonePe, Paytm, FamPay" : support.coffee_url ? "Card or PayPal, through Buy Me a Coffee" : "Card, through a secure checkout"}
+              perks={PERKS}
+              open={v === "india" ? india : world}
+              mine={region !== null && ((v === "india" && region === "in") || (v === "intl" && region === "intl"))}
+              picked={plan === v}
+              onChoose={() => choose(v)}
+            />
+          ))}
         </div>
       </section>
 
@@ -181,7 +147,7 @@ export function SponsorPage({
         <section ref={checkoutRef} id="checkout" className="container-page scroll-mt-6 border-t border-dashed border-line-strong py-16">
           <div className="grid items-center gap-12 lg:grid-cols-[auto_1fr]">
             <div className="flex justify-center">
-              <WaterPass ref={passRef} variant={plan} amount={amountOf(plan)} holder={holder} level={level} done={stage === "done"} width={passW} />
+              <WaterPass ref={passRef} variant={plan} amount={amountOf(plan)} holder={holder} level={level} done={stage === "done"} width={passW} seat={seatNo} />
             </div>
 
             <div className="relative isolate overflow-hidden rounded-[28px] bg-surface/80 p-6 ring-1 ring-line backdrop-blur md:p-8">

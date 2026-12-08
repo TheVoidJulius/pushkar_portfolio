@@ -9,7 +9,8 @@
  * (see THIRD_PARTY_NOTICES.md); this is a toon-shaded rewrite.
  */
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
+import "./sponsor.css";
 
 export type PassVariant = "india" | "intl";
 
@@ -91,6 +92,7 @@ export function WaterPass({
   level = 0.32,
   done = false,
   width = 340,
+  seat,
   ref,
 }: {
   variant: PassVariant;
@@ -100,6 +102,8 @@ export function WaterPass({
   level?: number;
   done?: boolean;
   width?: number;
+  /** The seat number printed on the pass */
+  seat?: number;
   ref?: Ref<WaterPassHandle>;
 }) {
   const V = VARIANTS[variant];
@@ -128,8 +132,13 @@ export function WaterPass({
 
   const draw = useCallback(() => {
     const s = st.current;
-    if (cardRef.current) {
-      cardRef.current.style.transform = `rotateX(${(-s.tilt.y * 12).toFixed(2)}deg) rotateY(${(s.tilt.x * 15).toFixed(2)}deg) rotateZ(${(s.tilt.x * 2).toFixed(2)}deg)`;
+    const card = cardRef.current;
+    if (card) {
+      card.style.transform = `rotateX(${(-s.tilt.y * 12).toFixed(2)}deg) rotateY(${(s.tilt.x * 15).toFixed(2)}deg) rotateZ(${(s.tilt.x * 2).toFixed(2)}deg)`;
+      // the foil and glare follow the tilt, and the hard shadow falls away from the light
+      card.style.setProperty("--rx", s.tilt.x.toFixed(3));
+      card.style.setProperty("--ry", s.tilt.y.toFixed(3));
+      card.style.boxShadow = `${(0.32 - s.tilt.x * 0.22).toFixed(3)}em ${(0.38 - s.tilt.y * 0.22).toFixed(3)}em 0 #161615`;
     }
     const g = s.glc;
     if (!g) return;
@@ -262,8 +271,8 @@ export function WaterPass({
   return (
     <div
       ref={sceneRef}
-      className="relative shrink-0 [perspective:1000px]"
-      style={{ width: W, height: H, fontSize: W * 0.042 }}
+      className="pass-scene relative isolate shrink-0 [perspective:1000px]"
+      style={{ width: W, height: H, fontSize: W * 0.042, "--aura": (0.25 + level * 0.45).toFixed(2) } as CSSProperties}
       onPointerMove={(e) => {
         if (e.pointerType === "touch") return;
         const r = sceneRef.current?.getBoundingClientRect();
@@ -282,10 +291,15 @@ export function WaterPass({
       }}
       aria-hidden
     >
+      <span className="pass-aura" />
+      {SPARKS.map((p, i) => (
+        <Spark key={i} {...p} />
+      ))}
+
       <div
         ref={cardRef}
-        className="relative size-full rounded-[1.4em] border-[3px] border-[#161615] shadow-[0.32em_0.38em_0_#161615] will-change-transform"
-        style={{ background: V.paper }}
+        className="relative size-full rounded-[1.4em] border-[3px] border-[#161615] will-change-transform [transform-style:preserve-3d]"
+        style={{ background: V.paper, boxShadow: "0.32em 0.38em 0 #161615" }}
       >
         <div className="absolute inset-0 overflow-hidden rounded-[calc(1.4em-3px)]">
           {/* CSS water, shown only without WebGL */}
@@ -296,31 +310,42 @@ export function WaterPass({
             />
           )}
           <canvas ref={canvasRef} className="absolute inset-0 size-full" style={{ display: glOn ? "block" : "none" }} />
-          {/* cartoon shine */}
-          <span className="absolute -top-[10%] left-[58%] h-[130%] w-[9%] rotate-[24deg] bg-white/45" />
-          <span className="absolute -top-[10%] left-[70%] h-[130%] w-[3%] rotate-[24deg] bg-white/35" />
+          <span className="pass-foil" />
+          <span className="pass-glare" />
+          {/* cartoon shine, swept across now and then */}
+          <span className="pass-shine">
+            <span className="absolute top-0 left-[48%] h-full w-[9%] rotate-[24deg] bg-white/45" />
+            <span className="absolute top-0 left-[60%] h-full w-[3%] rotate-[24deg] bg-white/35" />
+          </span>
         </div>
 
-        <div className="absolute inset-0 flex flex-col p-[7%] font-mono text-[#161615]">
+        {/* The print floats a little above the water */}
+        <div className="absolute inset-0 flex flex-col p-[7%] font-mono text-[#161615] [transform:translateZ(22px)]">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-[0.4em] text-[0.95em] font-bold tracking-[0.12em] uppercase">
               <CatEars /> Mikuro pass
             </span>
             <span className="rounded-full border-2 border-[#161615] bg-white px-[0.6em] py-[0.1em] text-[0.62em] font-bold tracking-[0.08em] uppercase">{V.label}</span>
           </div>
-          <SmileChip />
-          <p className="mt-auto text-[2.1em] leading-none font-bold tracking-tight">{amount}</p>
+          <div className="mt-[7%] flex items-center gap-[0.5em]">
+            <SmileChip />
+            <Contactless />
+          </div>
+          <p className="mt-auto text-[2.1em] leading-none font-bold tracking-tight [text-shadow:0.04em_0.05em_0_rgb(255_255_255/0.7)]">{amount}</p>
           <div className="mt-[4%] flex items-end justify-between gap-[1em]">
             <div className="min-w-0">
               <p className="text-[0.55em] font-bold tracking-[0.12em] uppercase opacity-60">Seat holder</p>
               <p className="truncate text-[0.85em] font-bold tracking-[0.04em] uppercase">{holder || "Your name"}</p>
             </div>
-            <p className="shrink-0 text-[0.62em] font-bold tracking-[0.1em] uppercase opacity-70">one seat · forever</p>
+            <p className="shrink-0 text-right text-[0.62em] font-bold tracking-[0.1em] uppercase opacity-70">
+              {seat ? <span className="block">Seat №{String(seat).padStart(3, "0")}</span> : null}
+              one seat · forever
+            </p>
           </div>
         </div>
 
         {done && (
-          <span className="absolute top-[34%] right-[7%] rotate-[-12deg] rounded-[0.4em] border-[3px] border-[#161615] bg-[#5ee0b0] px-[0.7em] py-[0.2em] font-mono text-[1.05em] font-bold tracking-[0.14em] text-[#161615] uppercase shadow-[0.15em_0.18em_0_#161615]">
+          <span className="pass-stamp absolute top-[34%] right-[7%] rounded-[0.4em] border-[3px] border-[#161615] bg-[#5ee0b0] px-[0.7em] py-[0.2em] font-mono text-[1.05em] font-bold tracking-[0.14em] text-[#161615] uppercase shadow-[0.15em_0.18em_0_#161615] [transform:translateZ(30px)]">
             Claimed ✓
           </span>
         )}
@@ -329,9 +354,40 @@ export function WaterPass({
   );
 }
 
+/** Where the sparkles sit around the card (as fractions of its size), how big and when they twinkle */
+const SPARKS = [
+  { x: -0.05, y: 0.08, s: 0.07, d: 0, c: "#ffc25c" },
+  { x: 1.02, y: 0.22, s: 0.05, d: 0.9, c: "#ff8fb1" },
+  { x: 0.92, y: -0.08, s: 0.04, d: 1.7, c: "#9e8cff" },
+  { x: 0.04, y: 0.98, s: 0.045, d: 1.2, c: "#7ee0b8" },
+  { x: 1.04, y: 0.86, s: 0.06, d: 0.4, c: "#ffc25c" },
+];
+
+function Spark({ x, y, s, d, c }: { x: number; y: number; s: number; d: number; c: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="pass-spark"
+      style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${s * 100}%`, animationDelay: `${d}s` }}
+    >
+      <path d="M10 0c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z" fill={c} stroke="#161615" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Contactless() {
+  return (
+    <svg viewBox="0 0 20 24" className="w-[5.5%]" fill="none" stroke="#161615" strokeWidth="2.6" strokeLinecap="round">
+      <path className="pass-wave" d="M4 8q3 4 0 8" />
+      <path className="pass-wave" d="M9 5q5 7 0 14" />
+      <path className="pass-wave" d="M14 2q7 10 0 20" />
+    </svg>
+  );
+}
+
 function CatEars() {
   return (
-    <svg viewBox="0 0 24 16" width="1.5em" height="1em" fill="#161615" aria-hidden>
+    <svg viewBox="0 0 24 16" width="1.5em" height="1em" fill="#161615" className="pass-ears" aria-hidden>
       <path d="M2 15 4 2l6 6h4l6-6 2 13Z" />
     </svg>
   );
@@ -340,10 +396,12 @@ function CatEars() {
 /** The "chip": a little smiling face instead of a real card chip. */
 function SmileChip() {
   return (
-    <svg viewBox="0 0 44 32" className="mt-[7%] w-[14%]" aria-hidden>
+    <svg viewBox="0 0 44 32" className="w-[14%]" aria-hidden>
       <rect x="1.5" y="1.5" width="41" height="29" rx="8" fill="#ffc25c" stroke="#161615" strokeWidth="3" />
-      <circle cx="15" cy="13" r="2.6" fill="#161615" />
-      <circle cx="29" cy="13" r="2.6" fill="#161615" />
+      <g className="pass-eyes">
+        <circle cx="15" cy="13" r="2.6" fill="#161615" />
+        <circle cx="29" cy="13" r="2.6" fill="#161615" />
+      </g>
       <path d="M15 20q7 6 14 0" fill="none" stroke="#161615" strokeWidth="2.8" strokeLinecap="round" />
     </svg>
   );

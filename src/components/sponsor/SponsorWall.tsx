@@ -15,7 +15,19 @@ const TINTS = ["bg-accent-soft text-accent-text", "bg-lavender-soft text-lavende
 
 type Tip = { id: string; label: string; note?: string; x: number };
 
-export function SponsorWall({ sponsors, onTakeSeat }: { sponsors: Sponsor[]; onTakeSeat: () => void }) {
+/** The "take a seat" tile either runs `onTakeSeat` or links to `seatHref` (a page on this site). */
+export function SponsorWall({
+  sponsors,
+  onTakeSeat,
+  seatHref,
+  seatNote,
+}: {
+  sponsors: Sponsor[];
+  onTakeSeat?: () => void;
+  seatHref?: string;
+  /** The prices, shown under "Take a seat" */
+  seatNote?: string;
+}) {
   const wallRef = useRef<HTMLUListElement>(null);
   const tipId = useId();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -47,7 +59,7 @@ export function SponsorWall({ sponsors, onTakeSeat }: { sponsors: Sponsor[]; onT
             </span>
           </Tile>
         ))}
-        <Tile id="take-a-seat" label="Take a seat" note="₹299 in India · $5 elsewhere" onClick={onTakeSeat} onShow={show} onHide={hide} describedBy={tip?.id === "take-a-seat" ? tipId : undefined}>
+        <Tile id="take-a-seat" label="Take a seat" note={seatNote} href={seatHref} internal onClick={onTakeSeat} onShow={show} onHide={hide} describedBy={tip?.id === "take-a-seat" ? tipId : undefined}>
           <span className="relative grid size-full place-items-center rounded-2xl border-2 border-dashed border-line-strong text-ink-3">
             <Plus className="size-6" />
             <span className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-sm)]">
@@ -65,6 +77,7 @@ function Tile({
   label,
   note,
   href,
+  internal,
   onClick,
   onShow,
   onHide,
@@ -75,6 +88,8 @@ function Tile({
   label: string;
   note?: string;
   href?: string;
+  /** A link within the site: same tab */
+  internal?: boolean;
   onClick?: () => void;
   onShow: (id: string, label: string, el: HTMLElement, note?: string) => void;
   onHide: () => void;
@@ -114,7 +129,7 @@ function Tile({
   return (
     <li className="shrink-0">
       {href ? (
-        <a href={href} target="_blank" rel="noreferrer" aria-label={label} aria-describedby={describedBy} className={cls} {...events}>
+        <a href={href} {...(internal ? {} : { target: "_blank", rel: "noreferrer" })} aria-label={internal ? `${label}: ${note ?? ""}` : label} aria-describedby={describedBy} className={cls} {...events}>
           {inner}
         </a>
       ) : onClick ? (
