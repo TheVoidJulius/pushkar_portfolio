@@ -17,8 +17,9 @@ export function SmoothScroll() {
     // reads this frame's scroll position
     const off = onFrame((t) => lenis.raf(t), 0);
     // honour an initial #hash
+    // (by id, not querySelector: a hash like #components/x isn't a valid selector)
     if (location.hash) {
-      const el = document.querySelector(location.hash);
+      const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (el) setTimeout(() => lenis.scrollTo(el as HTMLElement, { offset: -80, immediate: true }), 50);
     }
     return () => {

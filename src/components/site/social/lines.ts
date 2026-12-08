@@ -7,6 +7,7 @@ export const SOCIAL_LINES = {
   satellite: { mood: "excited", text: "Liftoff! Your satellite is in orbit now, and everyone who visits will see it fly." },
   satelliteLocal: { mood: "gentle", text: "Liftoff! It's orbiting on this device for now. The sky is a bit busy online." },
   satelliteBusy: { mood: "playful", text: "Easy, mission control. Give the launch pad a few minutes to cool down." },
+  satelliteLimit: { mood: "playful", text: "That's all four of your satellites in orbit. They're up there for good." },
 } as const;
 
 /** One festive line per session while a festival is on (keyed by festival id). */

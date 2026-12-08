@@ -12,7 +12,7 @@ import { ChangingRoom } from "./ChangingRoom";
 import type { PlanetScene } from "./PlanetScene";
 import { SAT_COLORS, SAT_KINDS } from "./satellites";
 import { Signature } from "./Signature";
-import { useSatellites } from "./useSatellites";
+import { useSatellites, type LaunchResult } from "./useSatellites";
 import { VisitorCounter } from "./VisitorCounter";
 
 /**
@@ -190,7 +190,7 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
         </div>
         <p className="pointer-events-none absolute bottom-6 left-1/2 hidden -translate-x-1/2 font-mono text-[11.5px] text-ink-3 sm:block">drag to spin</p>
 
-        <LaunchPad launch={sats.launch} />
+        <LaunchPad launch={sats.launch} left={sats.left} />
       </div>
       </div>
 
@@ -219,7 +219,8 @@ export function PlanetFooter({ name, footerNote }: { name: string; footerNote: s
 }
 
 /** Pick a craft and a beacon colour, then launch it onto a random orbit. */
-function LaunchPad({ launch }: { launch: (kind: number, color: number) => Promise<"shared" | "local" | "rate_limited"> }) {
+/** Each visitor gets 4 launches; `left` is how many remain (null when unknown). */
+function LaunchPad({ launch, left }: { launch: (kind: number, color: number) => Promise<LaunchResult>; left: number | null }) {
   const { showQuip } = useAssistant();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState(0);
@@ -238,10 +239,17 @@ function LaunchPad({ launch }: { launch: (kind: number, color: number) => Promis
     setBusy(true);
     const r = await launch(kind, color);
     setBusy(false);
-    const line = r === "shared" ? SOCIAL_LINES.satellite : r === "local" ? SOCIAL_LINES.satelliteLocal : SOCIAL_LINES.satelliteBusy;
+    const line =
+      r === "shared" ? SOCIAL_LINES.satellite : r === "local" ? SOCIAL_LINES.satelliteLocal : r === "limit" ? SOCIAL_LINES.satelliteLimit : SOCIAL_LINES.satelliteBusy;
     showQuip({ id: `satellite-${Date.now()}`, ...line }, true);
-    setStatus(r === "rate_limited" ? "The launch pad is cooling down. Try again in a few minutes." : `${SAT_KINDS[kind].name} launched.`);
-    if (r !== "rate_limited") {
+    setStatus(
+      r === "rate_limited"
+        ? "The launch pad is cooling down. Try again in a few minutes."
+        : r === "limit"
+          ? "You've launched all 4 of your satellites."
+          : `${SAT_KINDS[kind].name} launched.`,
+    );
+    if (r === "shared" || r === "local") {
       setOpen(false);
       requestAnimationFrame(() => openerRef.current?.focus());
     }
@@ -304,9 +312,14 @@ function LaunchPad({ launch }: { launch: (kind: number, color: number) => Promis
                 />
               ))}
             </div>
-            <button type="button" onClick={go} disabled={busy} className="chrome-btn mt-3 w-full justify-center disabled:opacity-60">
-              {busy ? "Counting down…" : "Launch"}
+            <button type="button" onClick={go} disabled={busy || left === 0} className="chrome-btn mt-3 w-full justify-center disabled:opacity-60">
+              {busy ? "Counting down…" : left === 0 ? "All 4 launched" : "Launch"}
             </button>
+            {left !== null && (
+              <p className="mt-2 text-center font-mono text-[11px] text-ink-3">
+                {left === 0 ? "your 4 satellites are in orbit for good" : `${left} of 4 launches left`}
+              </p>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
