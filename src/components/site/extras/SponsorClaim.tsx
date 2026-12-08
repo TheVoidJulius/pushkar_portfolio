@@ -11,7 +11,7 @@ type Key = "name" | "url" | "logo_url" | "note" | "contact";
 const empty: Required<SponsorClaimInput> = { name: "", url: "", logo_url: "", note: "", contact: "", website: "" };
 
 /** "Already paid? Claim your seat": name, link, logo; arrives as a draft for the owner. */
-export function SponsorClaim() {
+export function SponsorClaim({ onName, onSent, contactLabel }: { onName?: (name: string) => void; onSent?: () => void; contactLabel?: string } = {}) {
   const [v, setV] = useState(empty);
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -19,6 +19,7 @@ export function SponsorClaim() {
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setV((x) => ({ ...x, [k]: e.target.value }));
     setErrors((x) => ({ ...x, [k]: undefined }));
+    if (k === "name") onName?.(e.target.value);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -36,6 +37,7 @@ export function SponsorClaim() {
       if (!res.ok) throw new Error(data.error || "Something went wrong.");
       setStatus("sent");
       setV(empty);
+      onSent?.();
     } catch (err) {
       setStatus("error");
       setServerError(err instanceof Error ? err.message : "Something went wrong.");
@@ -78,7 +80,7 @@ export function SponsorClaim() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {field("logo_url", "Logo or avatar image link (optional)", { type: "url", placeholder: "https://…/logo.png" })}
-        {field("contact", "Email or payment ID you paid with", { placeholder: "Only I see this" })}
+        {field("contact", contactLabel ?? "UPI transaction ID (UTR) or the email you paid with", { placeholder: "Only I see this" })}
       </div>
       {field("note", "A short note (optional)", { maxLength: 300, placeholder: "Shown when someone hovers your seat" })}
       <div aria-hidden className="absolute -left-[9999px]">

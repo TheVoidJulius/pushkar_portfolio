@@ -189,9 +189,16 @@ export type SupportSettings = {
   enabled: boolean;
   headline: string;
   blurb: string;
+  /** The international price, e.g. "$5 · one time". */
   price_label: string;
   checkout_url: string | null;
   coffee_url: string | null;
+  /** India: sponsors pay inr_amount by UPI to this ID. Only the admin reads it; visitors get upi_enabled. */
+  upi_id?: string | null;
+  upi_enabled?: boolean;
+  /** The name UPI apps show as the payee. */
+  upi_name?: string;
+  inr_amount?: number;
   claim_enabled: boolean;
   updated_at?: string;
 };

@@ -1075,6 +1075,9 @@
     "price_label": "$5 · one time",
     "checkout_url": null,
     "coffee_url": null,
+    "upi_id": null,
+    "upi_name": "",
+    "inr_amount": 299,
     "claim_enabled": true
   }
 }

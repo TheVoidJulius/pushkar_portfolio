@@ -60,7 +60,7 @@ export function SponsorsEditor({ initial, support }: { initial: Sponsor[]; suppo
           table="sponsors"
           title="Sponsors"
           noun="sponsor"
-          description="People who took a seat. Claims from the /sponsor page arrive here as drafts: check the payment, then publish."
+          description="People who took a seat. Claims from the Sponsor section arrive here as drafts: check the payment (UPI app, Buy Me a Coffee), then publish."
           initial={initial.map((s) => ({ ...s, published: Boolean(s.published), contact: s.contact ?? "" }))}
           schema={SponsorSchema}
           blank={(order) => ({ id: "", name: "", url: null, logo_url: null, note: "", contact: "", published: false, sort_order: order })}
@@ -79,7 +79,14 @@ export function SponsorsEditor({ initial, support }: { initial: Sponsor[]; suppo
 }
 
 function SupportPanel({ initial }: { initial: SupportSettings }) {
-  const f = useFormState({ ...initial, checkout_url: initial.checkout_url ?? "", coffee_url: initial.coffee_url ?? "" });
+  const f = useFormState({
+    ...initial,
+    checkout_url: initial.checkout_url ?? "",
+    coffee_url: initial.coffee_url ?? "",
+    upi_id: initial.upi_id ?? "",
+    upi_name: initial.upi_name ?? "",
+    inr_amount: initial.inr_amount ?? 300,
+  });
   const v = f.values;
   const [saving, setSaving] = useState(false);
 
@@ -103,13 +110,13 @@ function SupportPanel({ initial }: { initial: SupportSettings }) {
 
   return (
     <div className="space-y-6">
-      <Panel title="Sponsor page" description="The /sponsor page and the sponsor strip in the footer.">
-        <Toggle checked={v.enabled} onChange={(x) => f.set("enabled", x)} label="Show the sponsor page" description="Off hides /sponsor and the footer strip" />
+      <Panel title="Sponsor section" description="The Sponsor section on the home page: India pays by UPI, everyone else through a link.">
+        <Toggle checked={v.enabled} onChange={(x) => f.set("enabled", x)} label="Show the sponsor section" description="Off hides it from the home page" />
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Headline" htmlFor="sp-head" error={f.errors.headline}>
             <Input id="sp-head" value={v.headline} maxLength={120} onChange={(e) => f.set("headline", e.target.value)} />
           </Field>
-          <Field label="Price label" htmlFor="sp-price" hint="e.g. “$5 · one time” or “₹299 · one time”">
+          <Field label="International price" htmlFor="sp-price" hint="Shown for Buy Me a Coffee or the payment link, e.g. “$5 · one time”">
             <Input id="sp-price" value={v.price_label} maxLength={40} onChange={(e) => f.set("price_label", e.target.value)} />
           </Field>
         </div>
@@ -117,11 +124,22 @@ function SupportPanel({ initial }: { initial: SupportSettings }) {
           <Textarea id="sp-blurb" rows={3} value={v.blurb} onChange={(e) => f.set("blurb", e.target.value)} />
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Payment link" htmlFor="sp-pay" error={f.errors.checkout_url} hint="A Stripe, Razorpay, Lemon Squeezy or PayPal payment link.">
+          <Field label="Payment link" htmlFor="sp-pay" error={f.errors.checkout_url} hint="Optional, for later: a Razorpay or Stripe payment link.">
             <Input id="sp-pay" type="url" placeholder="https://" value={v.checkout_url} onChange={(e) => f.set("checkout_url", e.target.value)} />
           </Field>
-          <Field label="Buy Me a Coffee link" htmlFor="sp-coffee" error={f.errors.coffee_url} hint="Optional">
+          <Field label="Buy Me a Coffee link" htmlFor="sp-coffee" error={f.errors.coffee_url} hint="For sponsors outside India">
             <Input id="sp-coffee" type="url" placeholder="https://buymeacoffee.com/…" value={v.coffee_url} onChange={(e) => f.set("coffee_url", e.target.value)} />
+          </Field>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Field label="UPI ID" htmlFor="sp-upi" error={f.errors.upi_id} hint="Sponsors in India pay this straight. Shown publicly, so use a name@… ID, not your phone number.">
+            <Input id="sp-upi" placeholder="name@fam" autoCapitalize="off" spellCheck={false} value={v.upi_id} onChange={(e) => f.set("upi_id", e.target.value)} />
+          </Field>
+          <Field label="Name on UPI" htmlFor="sp-upi-name" error={f.errors.upi_name} hint="Shown as the payee in their UPI app">
+            <Input id="sp-upi-name" maxLength={60} value={v.upi_name} onChange={(e) => f.set("upi_name", e.target.value)} />
+          </Field>
+          <Field label="Price in India (₹)" htmlFor="sp-inr" error={f.errors.inr_amount}>
+            <Input id="sp-inr" type="number" min={1} max={100000} value={v.inr_amount} onChange={(e) => f.set("inr_amount", Number(e.target.value))} />
           </Field>
         </div>
         <Toggle checked={v.claim_enabled} onChange={(x) => f.set("claim_enabled", x)} label="Let sponsors claim their seat" description="After paying, they send their name, link and logo; it arrives below as a draft" />
