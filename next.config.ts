@@ -22,11 +22,11 @@ const nextConfig: NextConfig = {
     // Local Supabase runs on 127.0.0.1 during development
     dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
   },
-  // Everything lives on the one page now; old links land on their section
+  // Old links land where their content lives now
   async redirects() {
     return [
-      { source: "/components", destination: "/#components", permanent: true },
-      { source: "/components/:slug", destination: "/#components/:slug", permanent: true },
+      // The component library has its own page again; a component opens from its hash
+      { source: "/components/:slug", destination: "/components#:slug", permanent: false },
       { source: "/testimonials", destination: "/#testimonials", permanent: true },
     ];
   },

@@ -38,7 +38,8 @@ const merge = (a: Satellite[], b: Satellite[]) => {
     .slice(0, MAX_SATELLITES);
 };
 
-export type LaunchResult = "shared" | "local" | "rate_limited";
+/** limit: this visitor has used all 4 launches. rate_limited: too many at once, try later. */
+export type LaunchResult = "shared" | "local" | "rate_limited" | "limit";
 
 /** Shared satellites (Supabase via /api/satellites, live over Realtime) with a per-device fallback. */
 export function useSatellites(enabled: boolean) {
@@ -46,6 +47,8 @@ export function useSatellites(enabled: boolean) {
   const [count, setCount] = useState(0);
   const [configured, setConfigured] = useState(false);
   const [mine, setMine] = useState<string | null>(null);
+  /** Launches this visitor has left (4 each), or null when the server doesn't say */
+  const [left, setLeft] = useState<number | null>(null);
   const own = useRef(new Set<string>());
 
   useEffect(() => {
@@ -59,9 +62,10 @@ export function useSatellites(enabled: boolean) {
     }, 0);
     fetch("/api/satellites")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { configured: boolean; count: number; items: Satellite[] } | null) => {
+      .then((d: { configured: boolean; count: number; items: Satellite[]; left?: number | null } | null) => {
         if (cancelled || !d) return;
         setConfigured(Boolean(d.configured));
+        if (typeof d.left === "number") setLeft(d.left);
         if (d.configured) {
           setCount(d.count);
           setItems((cur) => merge(d.items.filter(validSatellite), cur.filter((s) => s.id.startsWith("local-"))));
@@ -123,12 +127,20 @@ export function useSatellites(enabled: boolean) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kind, color, ...orbit }),
         });
-        if (r.status === 429) return "rate_limited";
+        if (r.status === 429) {
+          const why = (await r.json().catch(() => ({}))) as { error?: string };
+          if (why.error === "limit") {
+            setLeft(0);
+            return "limit";
+          }
+          return "rate_limited";
+        }
         if (!r.ok) return addLocal();
         const row = (await r.json()) as Satellite;
         remember(row);
         setItems((cur) => merge([row], cur));
         setCount((c) => c + 1);
+        setLeft((n) => (n === null ? n : Math.max(0, n - 1)));
         return "shared";
       } catch {
         return addLocal();
@@ -138,5 +150,5 @@ export function useSatellites(enabled: boolean) {
   );
 
   const total = configured ? Math.max(count, items.length) : items.length;
-  return { items, total, mine, launch };
+  return { items, total, mine, left, launch };
 }

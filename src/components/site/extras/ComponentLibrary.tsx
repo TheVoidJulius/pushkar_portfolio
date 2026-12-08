@@ -7,7 +7,7 @@ import { lockScroll } from "@/lib/scroll";
 import data from "@/registry/registry.json";
 import { AgentButtons, CopyCommand, Preview } from "../library/LibraryClient";
 import { CodeBlock } from "../library/CodeBlock";
-import { FadeUp, SectionPill } from "../Chrome";
+import { FadeUp } from "../Chrome";
 import { Scribble } from "../Scribble";
 
 type Item = { name: string; title: string; description: string; dependencies: string[]; tags: string[]; isNew?: boolean };
@@ -97,19 +97,16 @@ function Drawer({ item, origin, onClose }: { item: Item; origin: string; onClose
   );
 }
 
-/** Free React components with live demos; details open in a drawer, not a new page. */
-export function ComponentLibrary({ origin, n }: { origin: string; n: number }) {
+/** The /components page: free React components with live demos; details open in a drawer. */
+export function ComponentLibrary({ origin }: { origin: string }) {
   const [open, setOpen] = useState<Item | null>(null);
 
-  // Deep link: /#components/<name> opens that component
+  // Deep link: /components#<name> opens that component
   useEffect(() => {
     const fromHash = () => {
-      const name = location.hash.match(/^#components\/([\w-]+)/)?.[1];
+      const name = location.hash.match(/^#([\w-]+)/)?.[1];
       const hit = name && ITEMS.find((i) => i.name === name);
-      if (hit) {
-        setOpen(hit);
-        document.getElementById("components")?.scrollIntoView();
-      }
+      if (hit) setOpen(hit);
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
@@ -118,17 +115,20 @@ export function ComponentLibrary({ origin, n }: { origin: string; n: number }) {
 
   const show = useCallback((item: Item | null) => {
     setOpen(item);
-    history.replaceState(null, "", item ? `#components/${item.name}` : "#components");
+    history.replaceState(null, "", item ? `#${item.name}` : location.pathname);
   }, []);
   const close = useCallback(() => show(null), [show]);
 
   return (
-    <section id="components" aria-labelledby="components-title" className="container-page py-28 md:py-36">
+    <section aria-labelledby="components-title" className="container-page pt-10 pb-28 md:pt-16">
       <FadeUp className="flex flex-col items-center gap-5 text-center">
-        <h2 id="components-title">
-          <SectionPill n={n}>Components</SectionPill>
-        </h2>
-        <p className="font-display text-[34px] leading-tight tracking-tight md:text-[44px]">drop in. customise. <Scribble>ship.</Scribble></p>
+        <p className="section-pill w-fit">
+          <span>{"</>"}</span>
+          <span>Components</span>
+        </p>
+        <h1 id="components-title" className="font-display text-[40px] leading-tight tracking-tight md:text-[56px]">
+          drop in. customise. <Scribble>ship.</Scribble>
+        </h1>
         <p className="max-w-lg text-ink-3">Little React components I built for my own projects. Live demos, one-command install with the shadcn CLI, and docs your AI agent can follow.</p>
         <div className="w-full max-w-lg text-left">
           <CopyCommand command={install(origin, ITEMS[0].name)} />

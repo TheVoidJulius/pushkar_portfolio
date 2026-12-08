@@ -23,11 +23,11 @@ import { VisitorCats } from "./social/VisitorCats";
 import { SmoothScroll } from "./SmoothScroll";
 import { Work } from "./Work";
 import { Shelf } from "./extras/Shelf";
-import { ComponentLibrary } from "./extras/ComponentLibrary";
+import { ComponentsTeaser } from "./extras/ComponentsTeaser";
 import { SponsorSection } from "./extras/SponsorStrip";
 import { Testimonials } from "./extras/Testimonials";
 
-export function PublicSite({ content, origin, previewBanner }: { content: PortfolioContent; origin: string; previewBanner?: React.ReactNode }) {
+export function PublicSite({ content, previewBanner }: { content: PortfolioContent; previewBanner?: React.ReactNode }) {
   const show = content.site.show_assistant;
   // Sections 1-5 are fixed; the optional ones number themselves in order
   let next = 6;
@@ -53,7 +53,7 @@ export function PublicSite({ content, origin, previewBanner }: { content: Portfo
         <About about={content.about} name={content.profile.name} showAssistant={show} />
         <Testimonials items={content.testimonials} n={nTestimonials} />
         <Shelf items={content.shelf} n={nShelf} />
-        <ComponentLibrary origin={origin} n={nComponents} />
+        <ComponentsTeaser n={nComponents} />
         <SponsorSection sponsors={content.sponsors} support={content.support} n={nSponsor} />
       </main>
       <Contact contact={content.contact} name={content.profile.name} footerNote={content.site.footer_note} showAssistant={show} />
