@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /**
  * "Worked with me? Write a testimonial." Stores it as a hidden draft marked
- * submitted (RLS lets visitors insert nothing else). The owner reviews it in
+ * submitted (through submit_testimonial). The owner reviews it in
  * /admin/testimonials and publishes it.
  */
 export async function POST(req: Request) {
@@ -29,16 +29,18 @@ export async function POST(req: Request) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("testimonials").insert({
-    ...rest,
-    source_url: source_url || null,
-    source: source_url ? sourceLabel(source_url) : "",
-    avatar_url: null,
-    featured: false,
-    published: false,
-    submitted: true,
-    sort_order: 1000,
+  // submit_testimonial() always saves a hidden, submitted draft
+  const { error } = await supabase.rpc("submit_testimonial", {
+    p_quote: rest.quote,
+    p_name: rest.name,
+    p_role: rest.role,
+    p_source_url: source_url || null,
+    p_source: source_url ? sourceLabel(source_url) : "",
+    p_contact: rest.contact,
   });
+  if (error?.message.includes("too_many")) {
+    return Response.json({ error: "Lots of these right now. Please try again in a little while." }, { status: 429 });
+  }
   if (error) {
     console.error("[testimonial-submit] insert failed", error.message);
     return Response.json({ error: "Something went wrong saving it. Please try again." }, { status: 500 });

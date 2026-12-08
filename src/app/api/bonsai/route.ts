@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const Body = z.object({ blossom: z.number().int().min(0).max(7) });
 
-// Stateless anon client: RLS is the only gate (select + range-checked insert).
+// Stateless anon client. Reads are public; waterings go through water_bonsai().
 const db = () => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
 export async function GET() {
@@ -38,7 +38,11 @@ export async function POST(req: Request) {
   }
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "invalid" }, { status: 400 });
-  const { data, error } = await db().from("bonsai_waterings").insert({ blossom: parsed.data.blossom }).select("id, created_at, blossom").single();
+  // water_bonsai() caps waterings for everyone together at 120 an hour
+  const { data, error } = await db().rpc("water_bonsai", { p_blossom: parsed.data.blossom }).single();
+  if (error?.message.includes("too_many")) {
+    return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "600" } });
+  }
   if (error || !data) {
     console.error("[bonsai] insert failed", error?.message);
     return Response.json({ error: "failed" }, { status: 502 });

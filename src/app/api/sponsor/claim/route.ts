@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 /**
  * "Already paid? Claim your seat." Stores the sponsor as an unpublished row
- * (RLS only lets visitors insert drafts). The owner matches it to the
+ * (through claim_sponsor, which only saves drafts). The owner matches it to the
  * payment in /admin/sponsors and publishes it.
  */
 export async function POST(req: Request) {
@@ -35,12 +35,18 @@ export async function POST(req: Request) {
     return Response.json({ error: "Claims are closed right now." }, { status: 403 });
   }
 
-  const { error } = await supabase.from("sponsors").insert({
-    ...rest,
-    url: url || null,
-    logo_url: logo_url || null,
-    published: false,
+  // claim_sponsor() checks the switch and the links again and always saves a hidden draft
+  const { error } = await supabase.rpc("claim_sponsor", {
+    p_name: rest.name,
+    p_url: url || null,
+    p_logo_url: logo_url || null,
+    p_note: rest.note,
+    p_contact: rest.contact,
   });
+  if (error?.message.includes("claims_closed")) return Response.json({ error: "Claims are closed right now." }, { status: 403 });
+  if (error?.message.includes("too_many")) {
+    return Response.json({ error: "Lots of claims right now. Please try again in a little while." }, { status: 429 });
+  }
   if (error) {
     console.error("[sponsor-claim] insert failed", error.message);
     return Response.json({ error: "Something went wrong saving your claim. Please try again." }, { status: 500 });
