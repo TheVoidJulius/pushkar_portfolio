@@ -12,8 +12,11 @@ export function scrollToSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // `force`: Lenis ignores scrollTo while stopped, and the menu stops it while
-  // open. Its links scroll in the same tick the menu closes, before it restarts.
+  // The menu and the search palette stop Lenis while they're open, and their links
+  // scroll as they close. Restarting Lenis cancels any scroll under way, so if the
+  // close restarted it a moment later the page would stop dead. Unlock first: the
+  // close then finds Lenis already running and leaves the scroll alone.
+  if (lenis?.isStopped) lockScroll(false);
   if (lenis && !reduce) lenis.scrollTo(el, { offset: -80, duration: 1.2, force: true });
   else el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   history.replaceState(null, "", id === "hero" ? location.pathname : `#${id}`);
