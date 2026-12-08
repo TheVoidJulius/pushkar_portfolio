@@ -169,7 +169,7 @@ export const SupportSchema = z.object({
   upi_id: z
     .string()
     .trim()
-    .refine((v) => v === "" || /^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(v), "A UPI ID looks like name@fam or name@okaxis")
+    .refine((v) => v === "" || /^[A-Za-z0-9._-]{2,255}@[A-Za-z]{2,64}$/.test(v), "A UPI ID looks like name@fam or name@okaxis")
     .transform((v) => (v === "" ? null : v)),
   upi_name: z.string().trim().max(60),
   inr_amount: z.coerce.number().int("Whole rupees").min(1, "At least ₹1").max(100000),
