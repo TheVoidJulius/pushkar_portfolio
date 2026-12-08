@@ -9,7 +9,7 @@
 -- Additive and safe to run more than once.
 
 alter table public.support_settings
-  add column if not exists upi_id     text check (upi_id is null or upi_id ~ '^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$'),
+  add column if not exists upi_id     text check (upi_id is null or upi_id ~ '^[A-Za-z0-9._-]{2,255}@[A-Za-z]{2,64}$'),
   add column if not exists upi_name   text not null default '' check (char_length(upi_name) <= 60),
   add column if not exists inr_amount integer not null default 299 check (inr_amount between 1 and 100000);
 
