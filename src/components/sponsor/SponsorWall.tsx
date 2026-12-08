@@ -11,11 +11,64 @@ import { Heart, Plus } from "lucide-react";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import type { Sponsor } from "@/lib/types";
 
-const TINTS = ["bg-accent-soft text-accent-text", "bg-lavender-soft text-lavender", "bg-mint-soft text-mint", "bg-surface-2 text-ink-2"];
+/** The pass's colours: the sticker for a sponsor without a logo picks one from their name */
+const PAPERS = ["#ff8fb1", "#9e8cff", "#7ee0b8", "#ffc25c", "#8fd3ff"];
+const INK = "rgb(22 22 21 / 0.16)";
+const PATTERNS = [
+  `radial-gradient(${INK} 1.3px, transparent 1.7px) 0 0 / 9px 9px`,
+  `repeating-linear-gradient(-45deg, ${INK} 0 2px, transparent 2px 9px)`,
+  `linear-gradient(${INK} 1px, transparent 1px) 0 0 / 10px 10px, linear-gradient(90deg, ${INK} 1px, transparent 1px) 0 0 / 10px 10px`,
+  `repeating-radial-gradient(circle at 100% 100%, transparent 0 6px, ${INK} 6px 8px)`,
+];
+
+/** A small, stable number from a name, so the same sponsor always gets the same sticker */
+function hash(str: string) {
+  let h = 2166136261;
+  for (const c of str) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
+  return h >>> 0;
+}
+
+/** "Jamie Rivera" → "JR", "Devstudio" → "D" */
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "?") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
+}
+
+/**
+ * A sponsor without a logo gets a sticker in the Mikuro pass's style: inked edge,
+ * hard shadow, a colour and a print picked from their name, their initials and seat number.
+ */
+function Sticker({ name, seat }: { name: string; seat: number }) {
+  const h = hash(name);
+  return (
+    <span
+      className="relative grid size-full place-items-center overflow-hidden rounded-2xl border-2 border-[#161615] font-mono text-[#161615] shadow-[3px_3px_0_#161615] dark:shadow-[3px_3px_0_rgb(0_0_0/0.6)]"
+      style={{ background: PAPERS[h % PAPERS.length], rotate: `${((h >>> 8) % 9) - 4}deg` }}
+    >
+      <span aria-hidden className="absolute inset-0" style={{ background: PATTERNS[(h >>> 4) % PATTERNS.length] }} />
+      <span className="relative rounded-md bg-white/70 px-1.5 text-[19px] leading-[1.35] font-bold tracking-tight">{initials(name)}</span>
+      <span aria-hidden className="absolute right-1 bottom-0.5 text-[8px] font-bold opacity-60">
+        {String(seat).padStart(2, "0")}
+      </span>
+    </span>
+  );
+}
 
 type Tip = { id: string; label: string; note?: string; x: number };
 
-export function SponsorWall({ sponsors, onTakeSeat }: { sponsors: Sponsor[]; onTakeSeat: () => void }) {
+/** The "take a seat" tile either runs `onTakeSeat` or links to `seatHref` (a page on this site). */
+export function SponsorWall({
+  sponsors,
+  onTakeSeat,
+  seatHref,
+  seatNote,
+}: {
+  sponsors: Sponsor[];
+  onTakeSeat?: () => void;
+  seatHref?: string;
+  /** The prices, shown under "Take a seat" */
+  seatNote?: string;
+}) {
   const wallRef = useRef<HTMLUListElement>(null);
   const tipId = useId();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -42,12 +95,16 @@ export function SponsorWall({ sponsors, onTakeSeat }: { sponsors: Sponsor[]; onT
       <ul ref={wallRef} className="flex flex-wrap gap-3" onPointerLeave={hide}>
         {sponsors.map((s, i) => (
           <Tile key={s.id} id={s.id} label={s.name} note={s.note || undefined} href={s.url ?? undefined} onShow={show} onHide={hide} describedBy={tip?.id === s.id ? tipId : undefined}>
-            <span className={`grid size-full place-items-center overflow-hidden rounded-2xl text-[20px] font-semibold ring-1 ring-line ${TINTS[i % TINTS.length]}`}>
-              {s.logo_url ? <img src={s.logo_url} alt="" loading="lazy" className="size-full object-cover" /> : s.name.slice(0, 1).toUpperCase()}
-            </span>
+            {s.logo_url ? (
+              <span className="block size-full overflow-hidden rounded-2xl border-2 border-[#161615] bg-white shadow-[3px_3px_0_#161615] dark:shadow-[3px_3px_0_rgb(0_0_0/0.6)]">
+                <img src={s.logo_url} alt="" loading="lazy" className="size-full object-cover" />
+              </span>
+            ) : (
+              <Sticker name={s.name} seat={i + 1} />
+            )}
           </Tile>
         ))}
-        <Tile id="take-a-seat" label="Take a seat" note="₹299 in India · $5 elsewhere" onClick={onTakeSeat} onShow={show} onHide={hide} describedBy={tip?.id === "take-a-seat" ? tipId : undefined}>
+        <Tile id="take-a-seat" label="Take a seat" note={seatNote} href={seatHref} internal onClick={onTakeSeat} onShow={show} onHide={hide} describedBy={tip?.id === "take-a-seat" ? tipId : undefined}>
           <span className="relative grid size-full place-items-center rounded-2xl border-2 border-dashed border-line-strong text-ink-3">
             <Plus className="size-6" />
             <span className="absolute -top-1.5 -right-1.5 grid size-6 place-items-center rounded-full bg-accent text-accent-ink shadow-[var(--shadow-sm)]">
@@ -65,6 +122,7 @@ function Tile({
   label,
   note,
   href,
+  internal,
   onClick,
   onShow,
   onHide,
@@ -75,6 +133,8 @@ function Tile({
   label: string;
   note?: string;
   href?: string;
+  /** A link within the site: same tab */
+  internal?: boolean;
   onClick?: () => void;
   onShow: (id: string, label: string, el: HTMLElement, note?: string) => void;
   onHide: () => void;
@@ -114,7 +174,7 @@ function Tile({
   return (
     <li className="shrink-0">
       {href ? (
-        <a href={href} target="_blank" rel="noreferrer" aria-label={label} aria-describedby={describedBy} className={cls} {...events}>
+        <a href={href} {...(internal ? {} : { target: "_blank", rel: "noreferrer" })} aria-label={internal ? `${label}: ${note ?? ""}` : label} aria-describedby={describedBy} className={cls} {...events}>
           {inner}
         </a>
       ) : onClick ? (
