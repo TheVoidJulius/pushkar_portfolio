@@ -78,7 +78,7 @@ export function SponsorClaim() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {field("logo_url", "Logo or avatar image link (optional)", { type: "url", placeholder: "https://…/logo.png" })}
-        {field("contact", "Email or payment ID you paid with", { placeholder: "Only I see this" })}
+        {field("contact", "UPI transaction ID (UTR) or the email you paid with", { placeholder: "Only I see this" })}
       </div>
       {field("note", "A short note (optional)", { maxLength: 300, placeholder: "Shown when someone hovers your seat" })}
       <div aria-hidden className="absolute -left-[9999px]">

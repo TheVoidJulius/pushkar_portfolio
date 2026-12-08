@@ -166,6 +166,13 @@ export const SupportSchema = z.object({
   price_label: z.string().trim().max(40),
   checkout_url: optionalUrl,
   coffee_url: optionalUrl,
+  upi_id: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$/.test(v), "A UPI ID looks like name@fam or name@okaxis")
+    .transform((v) => (v === "" ? null : v)),
+  upi_name: z.string().trim().max(60),
+  inr_amount: z.coerce.number().int("Whole rupees").min(1, "At least ₹1").max(100000),
   claim_enabled: z.boolean(),
 });
 

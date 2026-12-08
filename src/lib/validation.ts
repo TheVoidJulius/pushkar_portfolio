@@ -33,7 +33,7 @@ export const SponsorClaimSchema = z.object({
   contact: z
     .string()
     .trim()
-    .min(3, "Add the email or payment ID you paid with, so I can match it.")
+    .min(3, "Add the UPI transaction ID or the email you paid with, so I can match it.")
     .max(200),
   // Honeypot — real people leave this empty
   website: z.string().max(0).optional().default(""),
