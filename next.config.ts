@@ -39,6 +39,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+          // HTTPS only, for two years, subdomains included
+          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+          // Popups the site opens can't reach back into it
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+          // The parts of a CSP that can't break scripts or styles: no framing by other
+          // sites, no <base> hijack, no plugins, forms only post back here
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'" },
         ],
       },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
