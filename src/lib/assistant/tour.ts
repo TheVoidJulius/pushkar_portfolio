@@ -10,10 +10,6 @@ const list = (items: string[], max = 3) => {
   return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 };
 
-/** First thing Mikuro says when the chat opens. */
-export const chatGreeting = (c: PortfolioContent) =>
-  `Oh, a visitor with questions. Go on, ask me about ${c.profile.name.split(" ")[0] || c.profile.name}.`;
-
 /**
  * Mikuro's narration for every section, generated from the live portfolio
  * content (so it never goes stale). Each section shows its line next to

@@ -19,7 +19,6 @@ import { GitHubActivity } from "./GitHubActivity";
 import { Hero } from "./Hero";
 import { SectionRail } from "./SectionRail";
 import { Skills } from "./Skills";
-import { VisitorCats } from "./social/VisitorCats";
 import { SmoothScroll } from "./SmoothScroll";
 import { Work } from "./Work";
 import { Shelf } from "./extras/Shelf";
@@ -59,7 +58,6 @@ export function PublicSite({ content, previewBanner }: { content: PortfolioConte
       <Contact contact={content.contact} name={content.profile.name} footerNote={content.site.footer_note} showAssistant={show} />
       <CommandPalette email={content.contact.email} socials={content.contact.socials} />
       <MusicPlayer />
-      <VisitorCats />
       {show && <FestiveQuip />}
       {show && (
         <>

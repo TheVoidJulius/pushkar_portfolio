@@ -119,7 +119,7 @@ export function MomoFlight() {
       // Perched on the page, she moves with it exactly (the spring is only for
       // flying between spots), or she trails behind the text while scrolling
       if (target && pos.x >= 0) pos.y -= scrolled;
-      // An anchor can fade Mikuro out (e.g. she has gone inside the snow house)
+      // An anchor can fade Mikuro out with data-momo-opacity (she fades in either way)
       const fadeTo = target ? Number(found.get(live.current.anchor)?.dataset.momoOpacity ?? 1) : 1;
       target ??= rectOf("dock");
       const wrap = wrapRef.current;
@@ -196,7 +196,7 @@ export function MomoFlight() {
       <div
         ref={wrapRef}
         data-mikuro-state={a.state}
-        className={`pointer-events-none fixed top-0 left-0 opacity-0 will-change-transform ${a.open ? "z-[56]" : "z-[46]"}`}
+        className="pointer-events-none fixed top-0 left-0 z-[46] opacity-0 will-change-transform"
         style={{ width: BASE, height: BASE, transformOrigin: "0 0" }}
       >
         <button
@@ -215,7 +215,7 @@ export function MomoFlight() {
       </div>
       <div ref={bubbleRef} className="mikuro-bubble-anchor pointer-events-none fixed top-0 left-0 z-[47]" aria-live="polite">
         <AnimatePresence>
-          {a.quip && !a.open && (
+          {a.quip && (
             <motion.p
               key={a.quip.id}
               initial={{ opacity: 0, y: 6, scale: 0.94 }}

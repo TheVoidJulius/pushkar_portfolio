@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getPortfolioContent } from "@/lib/content/queries";
 import { MOODS, speechText, type Mood } from "@/lib/assistant/protocol";
-import { buildLines, chatGreeting } from "@/lib/assistant/tour";
+import { buildLines } from "@/lib/assistant/tour";
 import {
   BudgetExceededError,
   FALLBACK_MODEL,
@@ -10,7 +10,6 @@ import {
   cachedSpeech,
   resolveVoice,
   supportsAudioTags,
-  verifySpeech,
   voiceFingerprint,
   voiceSettings,
   type VoiceConfig,
@@ -66,12 +65,10 @@ export async function GET() {
 const Body = z.object({
   text: z.string().trim().min(1).max(900),
   mood: z.enum(MOODS).default("happy"),
-  signature: z.string().regex(/^[a-f0-9]{40}$/).optional(),
 });
 
-/** Scripted lines the site itself speaks (no signature needed). */
+/** Only the scripted lines the site itself speaks can be voiced. */
 function isScripted(text: string, content: PortfolioContent) {
-  if (text === speechText(chatGreeting(content))) return true;
   return Object.values(buildLines(content)).some((line) => line.texts.some((t) => speechText(t) === text));
 }
 
@@ -122,11 +119,11 @@ export async function POST(req: Request) {
   const cfg = resolveVoice(content.assistant);
   if (!cfg) return Response.json({ error: "not_configured" }, { status: 503 });
 
-  const { mood, signature } = parsed.data;
+  const { mood } = parsed.data;
   const text = speechText(parsed.data.text);
   if (!text) return Response.json({ error: "invalid" }, { status: 400 });
   // Admins can test unsaved greetings from the dashboard
-  const allowed = isScripted(text, content) || verifySpeech(text, signature) || (await getAdminSession()).isAdmin;
+  const allowed = isScripted(text, content) || (await getAdminSession()).isAdmin;
   if (!allowed) {
     return Response.json({ error: "unsigned_text" }, { status: 403 });
   }

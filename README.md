@@ -65,10 +65,9 @@ A year of my GitHub commits, grown into a pixel bonsai. **Switch it to LeetCode*
 |---|---|
 | 🛰️ Launch a satellite | It joins everyone else's in orbit around the planet |
 | 💧 Water the bonsai | The tree perks up, and the count goes up for everyone |
-| 👻 Move your cursor | Other visitors show up as little ghost cats |
 | 🌗 Flip the theme | The new colours pour across the page like liquid |
 | 🎵 Open the music player | Six of my favourite songs, docked to the side while you browse |
-| 💬 Talk to Mikuro | Ask her anything about me. She will answer, with attitude |
+| 🐾 Follow Mikuro | She flies beside each section and tells you about it, with attitude |
 | 📄 Recruiter mode | One click to a plain, printable résumé |
 
 ## Things I've built 🛠️
@@ -100,7 +99,7 @@ The code is **MIT licensed**, so you're welcome to fork it, learn from it, or se
 - 🌌 More things in orbit: a space station that visitors build together, a comet, a meteor shower on New Year's Eve
 - 🐾 New outfits for Mikuro, or a new trick she does when you poke her
 - 🎮 A tiny secret game hidden somewhere on the page
-- 🌍 Make the planet show where the ghost cats are visiting from
+- 🌍 Make the planet show where visitors are coming from
 
 Open an issue with your idea, or jump straight to a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the short version of how.
 
@@ -118,7 +117,7 @@ npm install
 npm run dev        # then open http://localhost:3000
 ```
 
-That's it: the whole site works with no keys or accounts. The optional extras (shared satellites and tree waterings, the `/admin` dashboard, Mikuro's AI chat and voice) are listed in [.env.example](.env.example).
+That's it: the whole site works with no keys or accounts. The optional extras (shared satellites and tree waterings, the `/admin` dashboard, Mikuro's voice) are listed in [.env.example](.env.example).
 
 Built with Next.js, React, Three.js, Tailwind CSS and Supabase, and hosted on Vercel. Mikuro and the planet are drawn entirely in code, with no 3D model files.
 

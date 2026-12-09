@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { pickQuip, type MikuroAct, type MikuroEvent, type MikuroState, type Quip } from "@/lib/assistant/mikuro";
-import { parseReply, readSignature, SECTIONS, type Mood, type SectionId } from "@/lib/assistant/protocol";
-import { buildLines, chatGreeting, type MomoLineSpec } from "@/lib/assistant/tour";
+import { SECTIONS, type Mood, type SectionId } from "@/lib/assistant/protocol";
+import { buildLines, type MomoLineSpec } from "@/lib/assistant/tour";
 import { scrollToSection } from "@/lib/scroll";
 import { useMusic } from "../music/controller";
 import type { AssistantSettings, PortfolioContent } from "@/lib/types";
@@ -13,7 +13,6 @@ import type { Expression } from "./three/MomoRenderer";
 import { VoiceEngine, type VoiceStatus } from "./voice";
 
 export type { Expression };
-export type ChatMessage = { id: string; role: "user" | "assistant"; content: string; mood?: Mood; error?: boolean; signature?: string };
 
 export const MOOD_TO_EXPRESSION: Record<Mood, Expression> = {
   happy: "happy",
@@ -27,33 +26,13 @@ export const MOOD_TO_EXPRESSION: Record<Mood, Expression> = {
 };
 
 const SLEEP_AFTER_MS = 45_000;
-// Must stay within /api/chat's limits (24 messages, 1200 chars each); the
-// server only reads the last 12 turns anyway.
-const CHAT_HISTORY_LIMIT = 12;
-const CHAT_MESSAGE_MAX_CHARS = 1200;
 const INTRO_MS = 1500;
-
-type SpeechRecognitionLike = {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-  onend: (() => void) | null;
-};
 
 export type LineState = { index: number; progress: number; done: boolean };
 
 type Ctx = {
   settings: AssistantSettings;
   ownerName: string;
-  open: boolean;
-  setOpen: (v: boolean) => void;
-  messages: ChatMessage[];
-  pending: boolean;
   expression: Expression;
   talking: boolean;
   levelRef: { current: number };
@@ -63,12 +42,6 @@ type Ctx = {
   muted: boolean;
   toggleMute: () => void;
   stopSpeaking: () => void;
-  replay: (m: ChatMessage) => void;
-  send: (text: string) => Promise<void>;
-  listening: boolean;
-  interim: string;
-  micSupported: boolean;
-  toggleListening: () => void;
   poke: () => void;
   react: (e: Expression, ms?: number) => void;
   // Narration
@@ -113,15 +86,7 @@ type Ctx = {
   wakeKey: number;
   /** Whether Mikuro is shown on the site at all. */
   assistantVisible: boolean;
-  /**
-   * A scene (like the snowy house in the footer) directing Mikuro: where she
-   * goes and what face she makes. The chat still takes priority.
-   */
-  stage: StageDirection | null;
-  setStage: (s: StageDirection | null) => void;
 };
-
-export type StageDirection = { anchor: string; face?: Expression };
 
 const AssistantContext = createContext<Ctx | null>(null);
 
@@ -131,7 +96,6 @@ export function useAssistant() {
   return ctx;
 }
 
-const uid = () => Math.random().toString(36).slice(2, 10);
 const readStore = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -154,23 +118,12 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   const lines = useMemo(() => buildLines(content), [content]);
   const narrationEnabled = settings.tour_enabled !== false && content.site.show_assistant;
 
-  const [open, setOpenState] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [pending, setPending] = useState(false);
-  const sendingRef = useRef(false);
   const [baseExpression, setBaseExpression] = useState<Expression>("idle");
   const [flash, setFlash] = useState<Expression | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
   const [voiceEngine, setVoiceEngine] = useState<"elevenlabs" | "browser" | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [muted, setMuted] = useState(() => !settings.voice_enabled || readStore("momo-muted") === "1");
-  const [listening, setListening] = useState(false);
-  const [interim, setInterim] = useState("");
-  const [micSupported] = useState(() => {
-    if (typeof window === "undefined") return false;
-    const W = window as unknown as Record<string, unknown>;
-    return Boolean(W.SpeechRecognition || W.webkitSpeechRecognition);
-  });
   const [sleeping, setSleeping] = useState(false);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
 
@@ -187,7 +140,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   const [cinemaDone, setCinemaDone] = useState(false);
 
   const voice = useMemo(() => new VoiceEngine(settings), [settings]);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const moodTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const narr = useRef<{ id: SectionId | null; raf: number; timer: ReturnType<typeof setTimeout> | undefined; token: number }>({
@@ -196,20 +148,18 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
     timer: undefined,
     token: 0,
   });
-  const greeted = useRef(false);
   const quipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const silentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const clips = useRef<Record<string, string>>({});
-  const coffeeHold = useRef<Promise<void> | null>(null);
   const lookRef = useRef({ x: 0, y: 0, until: 0 });
   const noticeRef = useRef<((e: MikuroEvent) => void) | null>(null);
   const remoteVoice = useRef(false);
   // The music player owns the sound while it plays; Mikuro switches to text only
   const musicOn = useMusic((s) => s.playing);
-  const live = useRef({ muted, messages, audioUnlocked, activeLine, touring, lineState, act, music: musicOn });
+  const live = useRef({ muted, audioUnlocked, activeLine, touring, lineState, act, music: musicOn });
   useEffect(() => {
-    live.current = { muted, messages, audioUnlocked, activeLine, touring, lineState, act, music: musicOn };
-  }, [muted, messages, audioUnlocked, activeLine, touring, lineState, act, musicOn]);
+    live.current = { muted, audioUnlocked, activeLine, touring, lineState, act, music: musicOn };
+  }, [muted, audioUnlocked, activeLine, touring, lineState, act, musicOn]);
 
   const setAct = useCallback((a: MikuroAct | null) => {
     live.current.act = a;
@@ -218,7 +168,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   const notice = useCallback((e: MikuroEvent) => noticeRef.current?.(e), []);
   // Terminal wake-up: Mikuro sleeps at the screen's centre until woken
   const [waking, setWaking] = useState(false);
-  const [stage, setStage] = useState<StageDirection | null>(null);
   const [wakeStage, setWakeStage] = useState<null | "sleep" | "yawn" | "pop" | "happy">(null);
   const [wakeKey, setWakeKey] = useState(0);
   const [woke, setWoke] = useState(false);
@@ -396,12 +345,12 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
 
   // React to the focused line changing
   useEffect(() => {
-    if (!narrationEnabled || !cinemaDone || intro || !activeLine || open) return;
+    if (!narrationEnabled || !cinemaDone || intro || !activeLine) return;
     const st = live.current.lineState[activeLine];
     if (narr.current.id && narr.current.id !== activeLine) stopNarration(true);
     if (st?.done || narr.current.id === activeLine) return;
     playLine(activeLine, st?.index ?? 0);
-  }, [activeLine, cinemaDone, intro, open, narrationEnabled, playLine, stopNarration]);
+  }, [activeLine, cinemaDone, intro, narrationEnabled, playLine, stopNarration]);
 
   // Intro: Momo appears big, then shrinks into place beside the hero text
   useEffect(() => {
@@ -429,7 +378,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   }, [voice, playLine]);
 
   const startTour = useCallback(() => {
-    setOpenState(false);
     stopNarration(false);
     setLineState({});
     setTouring(true);
@@ -481,16 +429,8 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   }, [react]);
 
   // ---------------------------------------------------------------------
-  // Chat
+  // Quips
   // ---------------------------------------------------------------------
-  const speak = useCallback(
-    (text: string, mood: Mood, signature?: string) => {
-      if (live.current.muted || live.current.music || !settings.voice_enabled) return;
-      void voice.speak(text, mood, signature);
-    },
-    [voice, settings.voice_enabled],
-  );
-
   /** A short in-character remark. Voiced only from pre-generated clips: never spends credits. */
   const showQuip = useCallback(
     (q: Quip | null, force = false) => {
@@ -517,164 +457,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
     [voice],
   );
 
-  const setOpen = useCallback(
-    (v: boolean) => {
-      if (v) {
-        stopNarration(true);
-        setTouring(false);
-      }
-      setOpenState(v);
-      if (v) {
-        voice.unlock();
-        setAudioUnlocked(true);
-        live.current.audioUnlocked = true;
-        const greet = () => {
-          if (!greeted.current && live.current.messages.length === 0) {
-            greeted.current = true;
-            const greeting = chatGreeting(content);
-            setMessages([{ id: uid(), role: "assistant", content: greeting, mood: "playful" }]);
-            setBaseExpression("smug");
-            speak(greeting, "playful");
-          } else {
-            react("happy");
-          }
-        };
-        if (live.current.act === "coffee") {
-          // Mikuro finishes the sip before paying attention
-          showQuip(pickQuip("coffeeInterrupted"), true);
-          coffeeHold.current = new Promise((done) =>
-            setTimeout(() => {
-              setAct(null);
-              coffeeHold.current = null;
-              greet();
-              done();
-            }, 1500),
-          );
-        } else {
-          setAct(null);
-          greet();
-        }
-      } else {
-        voice.stop();
-        recognitionRef.current?.abort();
-      }
-    },
-    [voice, content, speak, react, stopNarration, showQuip, setAct],
-  );
-
-  const send = useCallback(
-    async (raw: string) => {
-      const text = raw.trim();
-      // A ref, not the `pending` state: a quick double Enter must not send twice
-      if (!text || sendingRef.current) return;
-      sendingRef.current = true;
-      voice.unlock();
-      if (coffeeHold.current) await coffeeHold.current;
-      setAct(null);
-      showQuip(null);
-      voice.stop();
-      const user: ChatMessage = { id: uid(), role: "user", content: text };
-      const reply: ChatMessage = { id: uid(), role: "assistant", content: "" };
-      const history = [...live.current.messages, user];
-      setMessages([...history, reply]);
-      setPending(true);
-      setBaseExpression("thinking");
-      try {
-        const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            messages: history
-              .filter((m) => !m.error && m.content.trim())
-              .slice(-CHAT_HISTORY_LIMIT)
-              .map(({ role, content }) => ({ role, content: content.slice(0, CHAT_MESSAGE_MAX_CHARS) })),
-          }),
-        });
-        if (!res.ok || !res.body) {
-          const msg = (await res.json().catch(() => null))?.error ?? "I couldn't reach my brain just now.";
-          throw new Error(msg);
-        }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let rawText = "";
-        let mood: Mood = "happy";
-        let navigated = false;
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          rawText += decoder.decode(value, { stream: true });
-          const parsed = parseReply(rawText);
-          if (parsed.pending) continue;
-          if (parsed.meta) {
-            mood = parsed.meta.mood;
-            setBaseExpression(MOOD_TO_EXPRESSION[mood]);
-            if (parsed.meta.goto && !navigated) {
-              navigated = true;
-              scrollToSection(parsed.meta.goto);
-            }
-          }
-          setMessages((ms) => ms.map((m) => (m.id === reply.id ? { ...m, content: parsed.text, mood } : m)));
-        }
-        const final = parseReply(rawText).text.trim() || "Hmm, I lost my train of thought. Could you ask again?";
-        setMessages((ms) => ms.map((m) => (m.id === reply.id ? { ...m, content: final, mood } : m)));
-        const signature = readSignature(rawText);
-        setMessages((ms) => ms.map((m) => (m.id === reply.id ? { ...m, signature } : m)));
-        speak(final, mood, signature);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Something went wrong.";
-        setMessages((ms) => ms.map((m) => (m.id === reply.id ? { ...m, content: msg, mood: "confused", error: true } : m)));
-        setBaseExpression("confused");
-      } finally {
-        sendingRef.current = false;
-        setPending(false);
-      }
-    },
-    [voice, speak, setAct, showQuip],
-  );
-
-  const toggleListening = useCallback(() => {
-    if (listening) {
-      recognitionRef.current?.stop();
-      return;
-    }
-    const W = window as unknown as Record<string, new () => SpeechRecognitionLike>;
-    const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!Ctor) return;
-    voice.stop();
-    const rec = new Ctor();
-    rec.lang = settings.default_language || "en-US";
-    rec.interimResults = true;
-    rec.continuous = false;
-    let finalText = "";
-    rec.onresult = (e) => {
-      let text = "";
-      for (let i = 0; i < e.results.length; i++) {
-        text += e.results[i][0].transcript;
-        if (e.results[i].isFinal) finalText = text;
-      }
-      setInterim(text);
-    };
-    rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setVoiceError("Microphone permission was blocked. You can still type!");
-      else if (e.error !== "no-speech" && e.error !== "aborted") setVoiceError("I couldn't hear that. Try again or type instead.");
-    };
-    rec.onend = () => {
-      setListening(false);
-      setInterim("");
-      if (finalText.trim()) void send(finalText);
-      else setBaseExpression("idle");
-    };
-    recognitionRef.current = rec;
-    setVoiceError(null);
-    setListening(true);
-    setBaseExpression("listening");
-    try {
-      rec.start();
-    } catch {
-      setListening(false);
-    }
-  }, [listening, settings.default_language, send, voice]);
-
   const toggleMute = useCallback(() => {
     setMuted((m) => {
       const next = !m;
@@ -692,7 +474,7 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
     if (!musicOn) return;
     live.current.music = true;
     voice.stop();
-    if (!narr.current.id && !live.current.messages.length) showQuip(pickQuip("musicStart"));
+    if (!narr.current.id) showQuip(pickQuip("musicStart"));
   }, [musicOn, voice, showQuip]);
 
   const wakeGesture = useCallback(() => {
@@ -731,32 +513,19 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   }, [showQuip, finishCinema]);
 
   const stopSpeaking = useCallback(() => voice.stop(), [voice]);
-  const replay = useCallback(
-    (m: ChatMessage) => {
-      if (live.current.music) return; // the music has the floor
-      voice.unlock();
-      void voice.speak(m.content, m.mood ?? "happy", m.signature);
-    },
-    [voice],
-  );
   const poke = useCallback(() => react(Math.random() < 0.5 ? "happy" : "surprised", 1200), [react]);
 
   const talking = voiceStatus === "speaking" || silentTalk;
   const WAKE_FACE = { sleep: "sleeping", yawn: "yawning", pop: "surprised", happy: "happy" } as const;
   let expression: Expression = flash ?? baseExpression;
   if (wakeStage) expression = WAKE_FACE[wakeStage];
-  else if (stage?.face && !open) expression = stage.face; // the scene's direction beats passing reactions
   else if (waking) expression = "sleeping";
-  else if (listening) expression = "listening";
-  else if (pending && !flash) expression = "thinking";
   else if (intro) expression = woke ? "happy" : "surprised";
   else if (act && act !== "lookaround" && !flash && !(talking && act !== "coffee")) expression = act;
-  else if (sleeping && !open && !talking && !flash && !narrating) expression = "sleeping";
+  else if (sleeping && !talking && !flash && !narrating) expression = "sleeping";
 
   let state: MikuroState = "idle";
-  if (listening) state = "listening";
-  else if (pending) state = "thinking";
-  else if (act === "coffee") state = "coffee";
+  if (act === "coffee") state = "coffee";
   else if (talking) state = "speaking";
   else if (expression === "sleeping") state = "sleeping";
   else if (expression === "surprised") state = "surprised";
@@ -765,15 +534,11 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
   else if (expression === "happy" || expression === "excited" || expression === "smug") state = "happy";
 
   const introPlaying = narrationEnabled && cinemaDone && (intro || (activeLine === "hero" && !lineState.hero?.done));
-  const anchor = waking ? "wake" : open ? "chat" : stage ? stage.anchor : intro ? "intro" : activeLine ? `line-${activeLine}` : "dock";
+  const anchor = waking ? "wake" : intro ? "intro" : activeLine ? `line-${activeLine}` : "dock";
 
   const value: Ctx = {
     settings,
     ownerName,
-    open,
-    setOpen,
-    messages,
-    pending,
     expression,
     talking,
     levelRef: voice.levelRef,
@@ -783,12 +548,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
     muted,
     toggleMute,
     stopSpeaking,
-    replay,
-    send,
-    listening,
-    interim,
-    micSupported,
-    toggleListening,
     poke,
     react,
     lines,
@@ -822,8 +581,6 @@ export function AssistantProvider({ content, children }: { content: PortfolioCon
     wakeUp,
     wakeKey,
     assistantVisible: content.site.show_assistant,
-    stage,
-    setStage,
   };
 
   return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;

@@ -50,7 +50,6 @@ export default async function Overview() {
   const lastKey = Object.entries(updates).sort((a, b) => (b[1] ?? "").localeCompare(a[1] ?? ""))[0];
   const lastSection = SECTIONS.find((s) => s.key === lastKey?.[0]);
 
-  const claude = Boolean(process.env.ANTHROPIC_API_KEY);
   const eleven = Boolean(process.env.ELEVENLABS_API_KEY) && Boolean(c.assistant.voice_id || process.env.ELEVENLABS_VOICE_ID);
 
   const stats = [
@@ -122,12 +121,6 @@ export default async function Overview() {
           </h2>
           <ul className="mt-4 space-y-3 text-[14.5px]">
             <Status ok={c.site.show_assistant} label="Assistant shown on the site" fix="Turn on in Settings" />
-            <Status
-              ok={claude}
-              label={claude ? "Smart answers (Claude AI) connected" : "Using built-in answers (no AI key)"}
-              fix="Optional: add ANTHROPIC_API_KEY in Vercel for natural conversations"
-              soft
-            />
             <Status
               ok={eleven}
               label={eleven ? "Anime voice (ElevenLabs) connected" : "Using the browser's voice"}
