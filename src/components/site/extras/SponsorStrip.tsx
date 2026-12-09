@@ -22,8 +22,8 @@ export function SponsorSection({ sponsors, support, n }: { sponsors: Sponsor[]; 
       </FadeUp>
 
       <FadeUp className="mx-auto mt-12 max-w-3xl">
-        <div className="relative rounded-[28px] bg-surface p-6 ring-1 ring-line md:p-8">
-          <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="sp-paper relative rounded-[28px] bg-surface p-6 ring-1 ring-line md:p-8">
+          <span aria-hidden className="sp-wall-dots pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
             <span className="absolute -top-24 -right-20 size-64 rounded-full bg-accent/15 blur-3xl" />
             <span className="absolute -bottom-28 -left-16 size-56 rounded-full bg-lavender/15 blur-3xl" />
           </span>

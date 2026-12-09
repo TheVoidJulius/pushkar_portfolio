@@ -216,7 +216,8 @@ export function CommandPalette({ email, socials = [] }: { email?: string; social
   let lastGroup = "";
   return (
     <>
-    <Toaster theme={theme ?? "light"} position="bottom-center" />
+    {/* dir given: otherwise sonner reads the page's direction on every render, forcing a full restyle mid theme switch */}
+      <Toaster theme={theme ?? "light"} dir="ltr" position="bottom-center" />
     <AnimatePresence>
       {open && (
         <motion.div

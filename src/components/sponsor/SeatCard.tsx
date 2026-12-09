@@ -93,8 +93,8 @@ export function SeatCard({
       ref={ref}
       onPointerMove={lean}
       onPointerLeave={() => ref.current && (ref.current.style.transform = "")}
-      className={`seat-card relative isolate flex flex-col overflow-hidden rounded-[24px] bg-surface p-6 ring-1 ring-line md:p-7 ${open ? "is-open" : "opacity-80"} ${picked ? "is-picked" : ""}`}
-      style={{ "--seat": seat } as CSSProperties}
+      className={`seat-card sp-paper relative isolate flex flex-col overflow-hidden rounded-[24px] bg-surface p-6 ring-1 ring-line md:p-7 ${open ? "is-open" : "opacity-80"} ${picked ? "is-picked" : ""}`}
+      style={{ "--seat": seat, "--sp-paper": variant === "india" ? "#fff0f4" : "#f3f0ff" } as CSSProperties}
     >
       <span aria-hidden className="seat-spot -z-10" />
       <span aria-hidden className="seat-water -z-10">

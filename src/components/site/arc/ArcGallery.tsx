@@ -568,7 +568,8 @@ export function ArcGallery({
     const io = new IntersectionObserver(
       ([e]) => {
         visible = e.isIntersecting;
-        if (visible) wake();
+        if (visible && stale) repaint();
+        else if (visible) wake();
         else sleep();
       },
       { rootMargin: "200px" },
@@ -595,12 +596,20 @@ export function ArcGallery({
       }, 80);
     });
     ro.observe(pane);
-    // Theme switch: the type and the rim follow
-    const mo = new MutationObserver(() => {
+    // Theme switch: the type and the rim follow. Repainting every card is real
+    // work, so off screen it waits until the gallery is next seen (it would
+    // otherwise run right as the switch starts and hold the reveal up).
+    let stale = false;
+    const repaint = () => {
+      stale = false;
       readColors();
       paintAll();
       uploadAll();
       wake();
+    };
+    const mo = new MutationObserver(() => {
+      if (visible) repaint();
+      else stale = true;
     });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 

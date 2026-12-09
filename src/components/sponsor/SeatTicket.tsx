@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import "./sponsor.css";
 
 const WAVE = "M0 10 Q 12.5 4 25 10 T 50 10 T 75 10 T 100 10 V 40 H 0 Z";
@@ -21,7 +22,8 @@ export function SeatTicket({
   return (
     <Link
       href="/sponsor"
-      className={`seat-ticket group relative isolate flex items-stretch rounded-[24px] bg-surface ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
+      style={{ "--sp-paper": "#fff6e6" } as CSSProperties}
+      className={`seat-ticket sp-paper group relative isolate flex items-stretch rounded-[24px] bg-surface ring-1 ring-line outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`}
     >
       <span aria-hidden className="seat-ring" />
 
@@ -49,10 +51,10 @@ export function SeatTicket({
       {/* Perforation: notches top and bottom and a dashed line between */}
       <span
         aria-hidden
-        className="relative w-0 shrink-0 border-l-2 border-dashed border-line-strong"
+        className="sp-perf relative w-0 shrink-0 border-l-2 border-dashed border-line-strong"
       >
-        <span className="absolute -top-[11px] left-0 size-5 -translate-x-1/2 rounded-full bg-bg ring-1 ring-line [clip-path:inset(50%_0_0_0)]" />
-        <span className="absolute -bottom-[11px] left-0 size-5 -translate-x-1/2 rounded-full bg-bg ring-1 ring-line [clip-path:inset(0_0_50%_0)]" />
+        <span className="sp-notch absolute -top-[11px] left-0 size-5 -translate-x-1/2 rounded-full bg-bg ring-1 ring-line [clip-path:inset(50%_0_0_0)]" />
+        <span className="sp-notch absolute -bottom-[11px] left-0 size-5 -translate-x-1/2 rounded-full bg-bg ring-1 ring-line [clip-path:inset(0_0_50%_0)]" />
       </span>
 
       <span className="flex min-w-0 flex-1 items-center justify-between gap-3 py-5 pr-4 pl-4 sm:gap-4 sm:pr-5 sm:pl-7">

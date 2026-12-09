@@ -210,6 +210,7 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
           {!phone && (
             <button
               type="button"
+              data-theme-switch
               onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
               className="nimbus-ctl"
               aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}

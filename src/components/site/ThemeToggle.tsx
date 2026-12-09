@@ -188,6 +188,7 @@ export function useThemePreference() {
 
 /** While the visitor hasn't chosen, follow the OS theme live. */
 export function useFollowSystemTheme() {
+  useEffect(installSoundWarmup, []);
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const onChange = (e: MediaQueryListEvent) => {
@@ -232,6 +233,39 @@ export function useUiSound() {
     readSound,
     () => false,
   );
+}
+
+/**
+ * Creating the first AudioContext takes ~200 ms on some machines (measured), which
+ * froze the page right as the theme switched. So it's made ahead of time: in idle
+ * time after the visitor's first click or key press, or as soon as they point at
+ * or focus a theme switch. A switch then only has to play the tick.
+ */
+let warmupInstalled = false;
+function warmSound() {
+  if (audio || !readSound() || typeof AudioContext === "undefined") return;
+  try {
+    audio = new AudioContext();
+  } catch {
+    /* no audio: the switch stays silent */
+  }
+}
+function installSoundWarmup() {
+  if (warmupInstalled) return;
+  warmupInstalled = true;
+  const idle = (cb: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 1500 }) : setTimeout(cb, 300));
+  const afterGesture = () => {
+    removeEventListener("pointerdown", afterGesture, true);
+    removeEventListener("keydown", afterGesture, true);
+    idle(warmSound);
+  };
+  addEventListener("pointerdown", afterGesture, true);
+  addEventListener("keydown", afterGesture, true);
+  const near = (e: Event) => {
+    if ((e.target as Element | null)?.closest?.("[data-theme-switch]")) warmSound();
+  };
+  addEventListener("pointerover", near, { passive: true });
+  addEventListener("focusin", near);
 }
 
 function playThemeClick(to: Theme) {
@@ -279,6 +313,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   return (
     <button
       type="button"
+      data-theme-switch
       onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       title={isDark ? "Light theme" : "Dark theme"}
@@ -311,6 +346,7 @@ export function ThemePicker({ className = "" }: { className?: string }) {
             key={value}
             type="button"
             role="radio"
+            data-theme-switch
             aria-checked={pref === value}
             onClick={(e) => setThemePreference(value, { x: e.clientX, y: e.clientY })}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13.5px] transition ${
