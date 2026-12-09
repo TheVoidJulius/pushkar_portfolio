@@ -47,8 +47,12 @@ const cardWarp = {
   }),
 };
 
-/** The dial's ticks and company names. Drawn once, reused by the chromatic ghost layers. */
-function DialFace({ items, active, step }: { items: Experience[]; active: number; step: number }) {
+/**
+ * The dial's ticks and company names. The chromatic ghost layers reuse it
+ * without the names (`labels={false}`): ghosted text read as three names
+ * piled on each other, while ghosted ticks still give the split.
+ */
+function DialFace({ items, active, step, labels = true }: { items: Experience[]; active: number; step: number; labels?: boolean }) {
   // Ticks every 2°, longer every 10°
   const ticks = useMemo(() => Array.from({ length: 180 }, (_, i) => i * 2), []);
   return (
@@ -74,6 +78,8 @@ function DialFace({ items, active, step }: { items: Experience[]; active: number
           <line x1="500" y1="10" x2="500" y2="40" stroke="currentColor" strokeWidth="2.2" className={i === active ? "text-ink" : "text-ink-3"} />
           {/* a live dot for the roles still going */}
           {e.is_current && <circle cx="500" cy="48" r="3" className="fill-mint" />}
+          {labels && (
+          <>
           <text
             x="500"
             y="68"
@@ -86,6 +92,8 @@ function DialFace({ items, active, step }: { items: Experience[]; active: number
           <text x="500" y="83" textAnchor="middle" className="fill-ink-3" style={{ fontSize: 9.5, fontFamily: "var(--font-mono, monospace)", opacity: 0.8 }}>
             {new Date(`${e.start_date}T00:00:00Z`).getUTCFullYear()}
           </text>
+          </>
+          )}
         </g>
       ))}
     </>
@@ -205,7 +213,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
         </h2>
 
         {/* The dial */}
-        <div className="pointer-events-none absolute top-[24vh] left-1/2 aspect-square w-[max(128vw,720px)] -translate-x-1/2 md:w-[min(1100px,84vw)]">
+        <div className="exp-dial pointer-events-none absolute left-1/2 aspect-square w-[max(128vw,720px)] -translate-x-1/2 md:w-[min(1100px,84vw)]">
           <div className="absolute inset-0 rounded-full bg-surface" />
           {effects && <motion.div aria-hidden className="chrome-rim absolute inset-0 rounded-full" style={{ opacity: rimOpacity }} />}
           {effects && (
@@ -216,7 +224,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                 style={{ rotate: ghostA, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
-                <DialFace items={items} active={active} step={STEP} />
+                <DialFace items={items} active={active} step={STEP} labels={false} />
               </motion.svg>
               <motion.svg
                 viewBox="0 0 1000 1000"
@@ -224,7 +232,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                 style={{ rotate: ghostB, opacity: ghostOpacity, visibility: ghostVisibility }}
                 aria-hidden
               >
-                <DialFace items={items} active={active} step={STEP} />
+                <DialFace items={items} active={active} step={STEP} labels={false} />
               </motion.svg>
             </>
           )}
@@ -235,10 +243,11 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
           <span className="absolute top-[-1.6%] left-1/2 h-[3.4%] w-[1.5px] -translate-x-1/2 bg-ink" />
         </div>
 
-        {/* Centre content (does not rotate) */}
-        <div className="relative z-10 mt-[16vh] flex w-full max-w-[600px] flex-col items-center px-5">
+        {/* Centre content (does not rotate). Its spacing is in globals.css
+            (.exp-*): it starts just below the ring of names at every size */}
+        <div className="exp-centre relative z-10 flex w-full max-w-[600px] flex-col items-center px-5">
           {showAssistant && <MomoLine id="experience" size={108} />}
-          <div className="mt-8 w-full [perspective:900px]">
+          <div className="exp-gap w-full [perspective:900px]">
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               {cur && (
                 <motion.article
@@ -275,7 +284,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                     </h3>
                     {cur.description && <p className="mt-2 text-ink-3">{cur.description}</p>}
                     {cur.achievements.length > 0 && (
-                      <ul className="mt-3 space-y-1">
+                      <ul className="exp-achievements mt-3 space-y-1">
                         {cur.achievements.slice(0, 3).map((a) => (
                           <li key={a} className="flex gap-2 text-[14px] text-ink-2">
                             <span className="text-accent">•</span>
@@ -299,7 +308,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
             </AnimatePresence>
           </div>
 
-          <div className="mt-8 flex flex-col items-center gap-2 text-center">
+          <div className="exp-caption exp-gap flex flex-col items-center gap-2 text-center">
             <p className="text-ink-3">Where I&apos;ve been, newest first</p>
             <AnimatePresence mode="wait" custom={dir} initial={false}>
               {cur && (

@@ -1024,3 +1024,27 @@ html[data-intro] body::before {
 @media (hover: none) and (pointer: coarse) {
   section[id], footer[id] { scroll-margin-top: 80px; }
 }
+
+/* Experience dial layout. The ring of company names curves down into the
+   middle of the stage, so the centre content must start below it. Checked
+   at 1440x900, 1366x768, 1280x720, 1024x768, 390x844 and 375x667. */
+.exp-dial { top: 17vh; }
+.exp-centre { margin-top: 15vh; }
+.exp-gap { margin-top: 1rem; }
+/* Phones and short screens: the ring and the card already name the company */
+.exp-caption { display: none; }
+/* Short phones: the longest card does not fit with its bullet points */
+@media (max-height: 740px) { .exp-achievements { display: none; } }
+@media (min-width: 768px) {
+  .exp-dial { top: 18vh; }
+  /* The ring is min(1100px, 84vw) wide; its names reach ~11% of that below
+     its top edge (the 7vh and 36px account for the title pill above) */
+  .exp-centre { margin-top: calc(7vh - 36px + min(122px, 9.3vw)); }
+  .exp-gap { margin-top: 2rem; }
+  .exp-caption { display: flex; }
+  .exp-achievements { display: block; }
+}
+@media (min-width: 768px) and (max-height: 820px) {
+  .exp-gap { margin-top: 1.25rem; }
+  .exp-caption { display: none; }
+}
