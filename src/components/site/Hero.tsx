@@ -1,26 +1,18 @@
 "use client";
 
-import { motion } from "motion/react";
 import Image from "next/image";
 import { scrollToSection } from "@/lib/scroll";
 import type { Profile } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 
-const ease = [0.23, 1, 0.32, 1] as const;
-
 function BlurWords({ text, delay = 0, className = "", wordClassName = "" }: { text: string; delay?: number; className?: string; wordClassName?: string }) {
   return (
     <span className={className}>
       {text.split(" ").map((w, i) => (
-        <motion.span
-          key={i}
-          className={`inline-block whitespace-pre ${wordClassName}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: delay + i * 0.06, ease }}
-        >
+        // CSS, not JS: the words start fading in on first paint, before hydration
+        <span key={i} className={`hero-rise inline-block whitespace-pre ${wordClassName}`} style={{ "--d": `${delay + i * 0.06}s`, "--y": "6px" } as React.CSSProperties}>
           {w}{" "}
-        </motion.span>
+        </span>
       ))}
     </span>
   );
@@ -39,11 +31,8 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
       <div className="flex items-start justify-between gap-6">
         {/* Owner: avatar + two lines, like the opening of a conversation */}
         <div className="flex items-center gap-3.5">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease }}
-            className="relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
+          <div
+            className="hero-pop relative size-12 shrink-0 overflow-hidden rounded-full bg-surface-2"
           >
             {profile.profile_image_url && (
               <Image
@@ -56,7 +45,7 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
                 unoptimized={profile.profile_image_url.endsWith(".svg")}
               />
             )}
-          </motion.div>
+          </div>
           <h1 id="hero-title" className="leading-[1.45]">
             <span className="block text-ink">
               <BlurWords text="Hello, I'm" delay={0.15} />
@@ -76,7 +65,7 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
       )}
 
       <div className="mt-auto grid items-end gap-10 pt-24 md:grid-cols-[minmax(0,420px)_1fr_minmax(0,240px)]">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.9, ease }}>
+        <div className="hero-rise" style={{ "--d": "0.9s" } as React.CSSProperties}>
           <p className="text-ink">{profile.introduction}</p>
           <p className="mt-4 text-ink-3">{profile.description}</p>
           <div className="mt-6 flex items-center gap-6">
@@ -87,14 +76,12 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
               {profile.cta_primary_label} →
             </button>
           </div>
-        </motion.div>
+        </div>
         <div className="hidden md:block" />
         {profile.stats.length > 0 && (
-          <motion.dl
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 1.05, ease }}
-            className="grid grid-cols-[1fr_auto] gap-x-8 gap-y-2"
+          <dl
+            style={{ "--d": "1.05s" } as React.CSSProperties}
+            className="hero-rise grid grid-cols-[1fr_auto] gap-x-8 gap-y-2"
           >
             {profile.stats.map((s) => (
               <div key={s.label} className="contents">
@@ -112,7 +99,7 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
                 </dd>
               </div>
             ))}
-          </motion.dl>
+          </dl>
         )}
       </div>
       {profile.location && <p className="sr-only">Based in {profile.location}</p>}

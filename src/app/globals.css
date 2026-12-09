@@ -1005,3 +1005,22 @@ html[data-intro] body::before {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Hero entrance: plain CSS so the text shows on first paint, not after the
+   JavaScript loads (on a slow phone that was ~15 s of blank hero). */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(var(--y, 12px)); }
+}
+@keyframes hero-pop {
+  from { opacity: 0; transform: scale(0.8); }
+}
+.hero-rise { animation: hero-rise 0.7s cubic-bezier(0.23, 1, 0.32, 1) var(--d, 0s) both; }
+.hero-pop { animation: hero-pop 0.5s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-rise, .hero-pop { animation: none; }
+}
+
+/* Touch devices scroll natively (no Lenis): keep section jumps clear of the nav */
+@media (hover: none) and (pointer: coarse) {
+  section[id], footer[id] { scroll-margin-top: 80px; }
+}

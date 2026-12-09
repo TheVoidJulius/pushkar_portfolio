@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Copy, Loader2, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { ContactDetails } from "@/lib/types";
-import { ContactSchema } from "@/lib/validation";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp } from "./Chrome";
 import { PlanetFooter } from "./footer/PlanetFooter";
@@ -151,6 +150,8 @@ function ContactForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    // Loaded on submit: the validator (zod) stays out of the first download
+    const { ContactSchema } = await import("@/lib/validation");
     const parsed = ContactSchema.safeParse(values);
     if (!parsed.success) {
       const f = parsed.error.flatten().fieldErrors;

@@ -6,6 +6,7 @@ import { onFrame } from "@/lib/frame";
 import { useTheme } from "../site/ThemeToggle";
 import { useAssistant } from "./AssistantProvider";
 import type { MomoRenderer } from "./three/MomoRenderer";
+import { afterIdle } from "@/lib/idle";
 
 const BASE = 320; // CSS px of the canvas before scaling
 const BUBBLE_GAP = 8;
@@ -46,7 +47,9 @@ export function MomoFlight() {
   useEffect(() => {
     let r: MomoRenderer | null = null;
     let cancelled = false;
-    void import("./three/MomoRenderer").then(({ MomoRenderer }) => {
+    void afterIdle()
+      .then(() => import("./three/MomoRenderer"))
+      .then(({ MomoRenderer }) => {
       if (cancelled || !hostRef.current) return;
       try {
         r = new MomoRenderer({
@@ -85,6 +88,7 @@ export function MomoFlight() {
     let last = performance.now();
     let lastScroll = window.scrollY;
     let lastTransform = "";
+    let lastBubble = "";
     const onMove = (e: PointerEvent) => (pointer = [e.clientX, e.clientY]);
     window.addEventListener("pointermove", onMove, { passive: true });
 
@@ -160,7 +164,12 @@ export function MomoFlight() {
         const above = pos.y - h - BUBBLE_GAP;
         const bx = Math.max(12, Math.min(innerWidth - w - 12, pos.x + pos.s / 2 - w / 2));
         const by = above > 56 ? above : Math.min(innerHeight - h - 12, pos.y + pos.s + BUBBLE_GAP);
-        bubble.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0)`;
+        // Only written when it moves: an unchanged write still costs a style recalc every frame
+        const bt = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0)`;
+        if (bt !== lastBubble) {
+          bubble.style.transform = bt;
+          lastBubble = bt;
+        }
       }
 
       const r = rendererRef.current;
@@ -209,7 +218,7 @@ export function MomoFlight() {
         <div ref={hostRef} className="pointer-events-none relative h-full w-full" aria-hidden>
           {failed && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src="/momo-avatar.png" alt="" className="h-full w-full object-contain" />
+            <img src="/momo-avatar.webp" alt="" className="h-full w-full object-contain" />
           )}
         </div>
       </div>

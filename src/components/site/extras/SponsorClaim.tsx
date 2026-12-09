@@ -2,7 +2,7 @@
 
 import { Check, Loader2 } from "lucide-react";
 import { useState } from "react";
-import { SponsorClaimSchema, type SponsorClaimInput } from "@/lib/validation";
+import type { SponsorClaimInput } from "@/lib/validation";
 
 const inputCls =
   "w-full rounded-xl border border-transparent bg-bg px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-ink-3 focus:border-ink/40 aria-[invalid=true]:border-accent";
@@ -24,6 +24,7 @@ export function SponsorClaim({ onName, onSent, contactLabel }: { onName?: (name:
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const { SponsorClaimSchema } = await import("@/lib/validation");
     const parsed = SponsorClaimSchema.safeParse(v);
     if (!parsed.success) {
       const f = parsed.error.flatten().fieldErrors;

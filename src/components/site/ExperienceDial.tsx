@@ -18,7 +18,9 @@ import { SectionPill } from "./Chrome";
 
 // degrees between companies on the dial: roomy for a few, packed to fit up to ~13
 const stepFor = (n: number) => Math.min(26, 310 / Math.max(1, n - 1));
-const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+// One shared formatter: toLocaleDateString builds a new one on every call (slow on phones)
+const MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const fmt = (d: string) => MONTH_YEAR.format(new Date(`${d}T00:00:00Z`));
 /** LinkedIn-style length, counting both end months: "1 yr 5 mos". */
 const span = (start: string, end: string | null) => {
   const a = new Date(`${start}T00:00:00Z`);
