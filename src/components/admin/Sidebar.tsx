@@ -50,7 +50,7 @@ export function Sidebar({ email }: { email: string }) {
   const nav = (
     <nav aria-label="Dashboard" className="flex h-full flex-col">
       <Link href="/admin" className="mb-6 flex items-center gap-2 px-2">
-        <img src="/momo-avatar.png" alt="" className="size-11 object-contain" />
+        <img src="/momo-avatar.webp" alt="" className="size-11 object-contain" />
         <span>
           <span className="block text-[15px] leading-tight font-semibold">Portfolio</span>
           <span className="block text-[12px] text-ink-3">Dashboard</span>
@@ -112,7 +112,7 @@ export function Sidebar({ email }: { email: string }) {
       {/* Mobile top bar */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
         <Link href="/admin" className="flex items-center gap-2 font-semibold">
-          <img src="/momo-avatar.png" alt="" className="size-8 object-contain" /> Dashboard
+          <img src="/momo-avatar.webp" alt="" className="size-8 object-contain" /> Dashboard
         </Link>
         <button
           type="button"

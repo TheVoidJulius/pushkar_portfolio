@@ -222,10 +222,13 @@
   opacity: 0;
   transition: opacity 0.35s ease;
   animation: sp-spin 4s linear infinite;
+  /* The spin repaints every frame (it can't run on the GPU): only while it shows */
+  animation-play-state: paused;
 }
 .seat-card.is-open:hover .seat-ring,
 .seat-card.is-picked .seat-ring {
   opacity: 1;
+  animation-play-state: running;
 }
 
 /* Water at the foot of the card that rises when you point at it */
@@ -351,6 +354,7 @@
 .seat-ticket:hover .seat-ring,
 .seat-ticket:focus-visible .seat-ring {
   opacity: 1;
+  animation-play-state: running;
 }
 
 /* The two mini passes fan out on hover */

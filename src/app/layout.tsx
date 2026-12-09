@@ -6,7 +6,8 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 // Handwritten margin notes
-const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500"] });
+// Only used further down the page, so it isn't preloaded ahead of the hero
+const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500"], preload: false });
 
 
 export const metadata: Metadata = {

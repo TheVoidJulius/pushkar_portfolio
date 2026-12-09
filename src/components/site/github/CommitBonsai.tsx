@@ -245,6 +245,8 @@ function rgb(hex: string) {
   return c;
 }
 
+const MONTH_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
 export function seasonFor(date: Date): Season {
   const m = date.getMonth();
   return m >= 2 && m <= 4 ? "spring" : m >= 5 && m <= 7 ? "summer" : m >= 8 && m <= 10 ? "autumn" : "winter";
@@ -522,7 +524,7 @@ export function CommitBonsai({ contributions, seed = "bonsai", weeks = 52, seaso
   const perfect = data.filter((w) => w.perfect).length;
   const hw = hover !== null ? data[hover] : undefined;
   const ht = hover !== null ? tree.tips[hover] : undefined;
-  const dfmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dfmt = (d: Date) => MONTH_DAY.format(d);
 
   return (
     <div className={`w-full max-w-[560px] rounded-[22px] border border-line bg-bg-elevated p-4 shadow-soft ${className}`}>

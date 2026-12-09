@@ -181,9 +181,19 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
                     Water the tree <span aria-hidden className="ml-1.5">💧</span>
                   </button>
                   <span className="chip chip-mono" role="status">
-                    {bonsai.total === 0
-                      ? "Not watered yet"
-                      : `Watered ${bonsai.total} time${bonsai.total === 1 ? "" : "s"}${bonsai.last ? ` · last by a visitor ${ago(bonsai.last)}` : ""}`}
+                    {bonsai.total === 0 ? (
+                      "Not watered yet"
+                    ) : (
+                      <>
+                        Watered {bonsai.total} time{bonsai.total === 1 ? "" : "s"}
+                        {bonsai.last && (
+                          // Shorter on phones, so the pill stays on one line
+                          <>
+                            {" "}· last<span className="hidden sm:inline"> by a visitor</span> {ago(bonsai.last)}
+                          </>
+                        )}
+                      </>
+                    )}
                   </span>
                 </div>
                 {picking && (

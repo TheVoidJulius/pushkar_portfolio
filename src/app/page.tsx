@@ -15,6 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: site.site_title || profile.name,
     description: site.meta_description || profile.introduction,
+    // One address for search engines, whichever Vercel URL someone arrived on
+    alternates: { canonical: "/" },
     openGraph: {
       title: site.site_title || profile.name,
       description: site.meta_description || profile.introduction,
@@ -32,7 +34,25 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const { content: stored } = await getPortfolioContent({ includeDrafts: isAdmin });
   const content = await withLiveStats(stored);
 
+  // Tells search engines this page is about a person: name, role, where, and
+  // the profiles that belong to them (no email, to keep it out of scrapers)
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const { profile, contact } = content;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    name: profile.name,
+    jobTitle: profile.designation,
+    description: content.site.meta_description || profile.introduction,
+    url: base,
+    ...(profile.profile_image_url ? { image: new URL(profile.profile_image_url, base).toString() } : {}),
+    ...(profile.location ? { address: { "@type": "PostalAddress", addressLocality: profile.location } } : {}),
+    sameAs: contact.socials.map((s) => s.url).filter((u) => /^https:\/\//.test(u)),
+  };
+
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     <PublicSite
       content={content}
       previewBanner={
@@ -48,5 +68,6 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         ) : null
       }
     />
+    </>
   );
 }

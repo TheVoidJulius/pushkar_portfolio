@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTheme } from "../site/ThemeToggle";
 import type { Expression, MomoRenderer } from "./three/MomoRenderer";
+import { afterIdle } from "@/lib/idle";
 
 /**
  * A self-contained 3D Momo (one WebGL canvas). Used where a single, fixed
@@ -46,7 +47,9 @@ export function MomoHead({
     let cancelled = false;
     const onVis = () => (document.hidden ? r?.stop() : r?.start());
 
-    void import("./three/MomoRenderer").then(({ MomoRenderer }) => {
+    void afterIdle()
+      .then(() => import("./three/MomoRenderer"))
+      .then(({ MomoRenderer }) => {
       if (cancelled) return;
       try {
         r = new MomoRenderer({
@@ -114,7 +117,7 @@ export function MomoHead({
     <div ref={hostRef} role="img" aria-label={label} className={`relative ${className}`}>
       {failed && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src="/momo-avatar.png" alt="" className="h-full w-full object-contain" />
+        <img src="/momo-avatar.webp" alt="" className="h-full w-full object-contain" />
       )}
     </div>
   );

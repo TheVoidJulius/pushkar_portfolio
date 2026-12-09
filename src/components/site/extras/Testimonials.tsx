@@ -81,8 +81,17 @@ export function Testimonials({ items, n = 6 }: { items: Testimonial[]; n?: numbe
           </p>
         )}
       </FadeUp>
-      {/* Masonry via CSS columns: quotes of any length pack neatly */}
-      <ul className="mx-auto mt-14 max-w-5xl gap-3 [column-fill:_balance] sm:columns-2 lg:columns-3">
+      {/* Masonry via CSS columns: quotes of any length pack neatly. Fewer
+          quotes get fewer, centred columns instead of one card stuck left. */}
+      <ul
+        className={`mx-auto mt-14 gap-3 [column-fill:_balance] ${
+          shown.length === 1
+            ? "max-w-xl"
+            : shown.length === 2
+              ? "max-w-3xl sm:columns-2"
+              : "max-w-5xl sm:columns-2 lg:columns-3"
+        }`}
+      >
         {shown.map((t, i) => (
           <li key={t.id} className="mb-3 break-inside-avoid">
             <FadeUp delay={(i % 3) * 0.06}>
