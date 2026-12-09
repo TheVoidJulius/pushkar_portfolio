@@ -410,3 +410,87 @@
     transition: none !important;
   }
 }
+
+/* =====================================================================
+   Light theme: the pass is a bold ink-and-pastel sticker, so in light the
+   rest of the sponsor UI joins it (warm paper, ink outlines, hard shadows)
+   instead of sitting next to it as flat grey boxes. Dark stays as it is.
+   ===================================================================== */
+
+/* A dotted stage behind the hero pass (both themes; soft in dark) */
+.sp-stage {
+  position: absolute;
+  inset: -30% -18%;
+  z-index: -2;
+  background-image: radial-gradient(circle, var(--line-strong) 1.2px, transparent 1.6px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+html[data-theme="light"] {
+  .sp-paper {
+    background: var(--sp-paper, #fffaf0);
+    border: 2px solid #161615;
+    box-shadow: 4px 4px 0 #161615;
+  }
+  .seat-card.sp-paper.is-open:hover,
+  .seat-card.sp-paper.is-picked {
+    box-shadow: 7px 7px 0 #161615;
+  }
+  .seat-ticket.sp-paper:hover {
+    box-shadow: 6px 7px 0 #161615;
+  }
+  /* the ticket's punched notches follow the ink outline */
+  .seat-ticket.sp-paper .sp-notch {
+    box-shadow: 0 0 0 2px #161615;
+  }
+  .seat-ticket.sp-paper .sp-perf {
+    border-color: #161615;
+    opacity: 0.55;
+  }
+  .sp-tile {
+    background: var(--sp-paper, #fff1c7);
+    color: #161615;
+    border: 2px solid #161615;
+    box-shadow: 2px 2px 0 #161615;
+  }
+  .sp-cta {
+    background: #ff8fb1;
+    color: #161615;
+    border: 2px solid #161615;
+    box-shadow: 3px 3px 0 #161615;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .sp-cta:hover {
+    opacity: 1;
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 #161615;
+  }
+  .sp-cta:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #161615;
+  }
+  /* a marker stroke under the headline */
+  .sp-mark {
+    background: linear-gradient(transparent 60%, #ffd76a 60%, #ffd76a 90%, transparent 90%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding-inline: 0.06em;
+  }
+  .sp-stage {
+    background-image: radial-gradient(circle, rgb(22 22 21 / 0.22) 1.3px, transparent 1.7px);
+    opacity: 1;
+  }
+  .pass-aura {
+    opacity: calc(var(--aura, 0.45) + 0.3);
+    filter: blur(38px) saturate(1.35);
+  }
+  .sp-wall-dots {
+    background-image: radial-gradient(circle, rgb(22 22 21 / 0.12) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+  }
+}

@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, ArrowUpRight, Coffee, Heart, IndianRupee, Loader2, Receipt, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Sponsor, SupportSettings } from "@/lib/types";
 import { SponsorClaim } from "../site/extras/SponsorClaim";
 import { UpiPay } from "../site/extras/UpiPay";
@@ -10,6 +10,9 @@ import { SeatCard } from "./SeatCard";
 import { WaterPass, type PassVariant, type WaterPassHandle } from "./WaterPass";
 
 type Stage = "pay" | "claim" | "done";
+
+/** Pastel fills for the little icon tiles (light theme). */
+const TILE_PAPERS = ["#ffd6e2", "#fff1c7", "#d5f5e6"];
 type Upi = { id: string; name: string; amount: number };
 
 const PERKS = ["Your name (and logo) on the wall, for good", "Keeps the site ad-free", "Pays for hosting, the domain and Mikuro's voice", "Funds the next experiment"];
@@ -101,10 +104,12 @@ export function SponsorPage({
             <span>♥</span>
             <span>Sponsor</span>
           </p>
-          <h1 className="mt-6 font-display text-[44px] leading-[1.02] tracking-tight md:text-[64px]">{support.headline}</h1>
+          <h1 className="mt-6 font-display text-[44px] leading-[1.02] tracking-tight md:text-[64px]">
+            <span className="sp-mark">{support.headline}</span>
+          </h1>
           {support.blurb && <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-ink-3">{support.blurb}</p>}
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <a href="#plans" className="inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90">
+            <a href="#plans" className="sp-cta inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-[14.5px] font-medium text-bg transition hover:opacity-90">
               <Heart className="size-4" /> Take a seat
             </a>
             <span className="text-[14px] text-ink-3">
@@ -117,7 +122,10 @@ export function SponsorPage({
           </Link>
         </div>
         <div className="flex justify-center md:justify-end">
-          <WaterPass variant={region === "intl" ? "intl" : "india"} amount={region === "intl" ? abroad : `₹${inr}`} holder="" width={heroW} level={0.42} seat={seatNo} />
+          <div className="relative isolate">
+            <span aria-hidden className="sp-stage" />
+            <WaterPass variant={region === "intl" ? "intl" : "india"} amount={region === "intl" ? abroad : `₹${inr}`} holder="" width={heroW} level={0.42} seat={seatNo} />
+          </div>
         </div>
       </section>
 
@@ -150,7 +158,7 @@ export function SponsorPage({
               <WaterPass ref={passRef} variant={plan} amount={amountOf(plan)} holder={holder} level={level} done={stage === "done"} width={passW} seat={seatNo} />
             </div>
 
-            <div className="relative isolate overflow-hidden rounded-[28px] bg-surface/80 p-6 ring-1 ring-line backdrop-blur md:p-8">
+            <div className="sp-paper relative isolate overflow-hidden rounded-[28px] bg-surface/80 p-6 ring-1 ring-line backdrop-blur md:p-8">
               <span aria-hidden className="pointer-events-none absolute -top-24 -right-20 -z-10 size-64 rounded-full bg-accent/20 blur-3xl" />
               <div className="flex items-end justify-between gap-4">
                 <div>
@@ -291,7 +299,11 @@ function Numbered({ heading, items }: { heading: string; items: { icon: typeof H
       <ol className="mt-6 flex flex-col gap-5">
         {items.map((it, i) => (
           <li key={it.label} className="flex items-start gap-4">
-            <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-ink ring-1 ring-line ${i % 2 ? "rotate-6" : "-rotate-6"}`}>
+            <span
+              aria-hidden
+              className={`sp-tile grid size-10 shrink-0 place-items-center rounded-xl bg-surface text-ink ring-1 ring-line ${i % 2 ? "rotate-6" : "-rotate-6"}`}
+              style={{ "--sp-paper": TILE_PAPERS[i % TILE_PAPERS.length] } as CSSProperties}
+            >
               <it.icon className="size-5" />
             </span>
             <div className="pt-0.5">
