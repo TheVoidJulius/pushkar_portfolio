@@ -9,7 +9,7 @@ import type { AssistantSettings } from "@/lib/types";
 import { MomoHead } from "../../momo/MomoHead";
 import { MomoGallery } from "../../momo/MomoGallery";
 import { VoiceEngine, type VoiceStatus } from "../../momo/voice";
-import { Button, Field, Input, PageHeader, Panel, SaveBar, Select, Slider, TagInput, Textarea, Toggle, useFormState } from "../ui";
+import { Button, Field, Input, PageHeader, Panel, SaveBar, Select, Slider, Textarea, Toggle, useFormState } from "../ui";
 
 const LANGUAGES = [
   { value: "en-US", label: "English (US)" },
@@ -23,12 +23,10 @@ type Voice = { id: string; name: string; category: string; labels: Record<string
 
 export function AssistantEditor({
   initial,
-  ownerName,
   integrations,
 }: {
   initial: AssistantSettings;
-  ownerName: string;
-  integrations: { claude: boolean; elevenlabs: boolean; envVoice: boolean };
+  integrations: { elevenlabs: boolean; envVoice: boolean };
 }) {
   const f = useFormState(initial);
   const v = f.values;
@@ -131,25 +129,12 @@ export function AssistantEditor({
             <Field label="Greeting" htmlFor="a-greet" hint="The first thing visitors see (and hear)." count={v.greeting.length} max={400}>
               <Textarea id="a-greet" rows={2} value={v.greeting} onChange={(e) => f.set("greeting", e.target.value)} />
             </Field>
-            <Field
-              label="Personality instructions"
-              htmlFor="a-pers"
-              hint={`How ${v.name} should talk. Facts about you come from your portfolio automatically — don't put them here.`}
-              count={v.personality.length}
-              max={3000}
-            >
-              <Textarea id="a-pers" rows={6} value={v.personality} onChange={(e) => f.set("personality", e.target.value)} />
-            </Field>
-            <Field label="Suggested questions" htmlFor="a-sugg" hint="Shown as quick buttons when the chat opens (max 6).">
-              <TagInput id="a-sugg" value={v.suggested_questions} onChange={(x) => f.set("suggested_questions", x)} max={6} placeholder="e.g. What's the best project?" />
-            </Field>
             <Toggle
               checked={v.tour_enabled}
               onChange={(x) => f.set("tour_enabled", x)}
               label="Narrate the page"
               description={`${v.name} introduces herself when the site opens, then flies beside each section and talks about it as visitors scroll. Built automatically from your content.`}
             />
-            <Toggle checked={v.greeting_enabled} onChange={(x) => f.set("greeting_enabled", x)} label="Greet visitors" description="Show the welcome bubble (and say the greeting when the chat opens)." />
           </Panel>
 
           <Panel title="Voice" description="An expressive, anime-style English voice. Without ElevenLabs, the visitor's browser voice is used (free, more robotic).">
@@ -281,28 +266,12 @@ export function AssistantEditor({
           <div className="sticky top-6 space-y-6">
             <Panel title="Preview">
               <div className="relative flex flex-col items-center rounded-2xl bg-gradient-to-b from-lavender-soft to-transparent p-4">
-                {v.greeting_enabled && v.greeting && (
+                {v.greeting && (
                   <p className="mb-2 rounded-2xl rounded-bl-md border border-line bg-bg-elevated px-3.5 py-2.5 text-[13.5px] shadow-soft">{v.greeting}</p>
                 )}
                 <MomoHead expression={testStatus === "speaking" ? "excited" : "happy"} talking={testStatus === "speaking"} levelRef={engine.levelRef} className="size-44" />
                 <p className="font-display text-[22px]">{v.name}</p>
               </div>
-            </Panel>
-            <Panel title="Brain">
-              <p className="flex items-start gap-2 text-[14px]">
-                {integrations.claude ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-mint" /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber" />}
-                <span>
-                  {integrations.claude
-                    ? "Natural conversation powered by Claude."
-                    : "Using built-in answers about your projects, skills, experience and contact info."}
-                  {!integrations.claude && (
-                    <span className="mt-1 block text-[13px] text-ink-3">For free-flowing conversation, add ANTHROPIC_API_KEY (see README).</span>
-                  )}
-                </span>
-              </p>
-              <p className="text-[13px] text-ink-3">
-                {v.name} only talks about what&apos;s published on {ownerName}&apos;s site and says so when it doesn&apos;t know something.
-              </p>
             </Panel>
           </div>
         </div>

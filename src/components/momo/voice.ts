@@ -118,7 +118,7 @@ export class VoiceEngine {
     this.emit("idle");
   }
 
-  async speak(raw: string, mood: Mood = "happy", signature?: string) {
+  async speak(raw: string, mood: Mood = "happy") {
     const text = speechText(raw);
     if (!text) return;
     this.stop();
@@ -134,7 +134,7 @@ export class VoiceEngine {
       return;
     }
     try {
-      const url = await this.loadSpeech(text, mood, signature, remote.key);
+      const url = await this.loadSpeech(text, mood, remote.key);
       if (token !== this.token) return;
       await this.play(url, token);
     } catch (err) {
@@ -156,7 +156,7 @@ export class VoiceEngine {
     }
   }
 
-  private async loadSpeech(text: string, mood: Mood, signature: string | undefined, voiceKey: string) {
+  private async loadSpeech(text: string, mood: Mood, voiceKey: string) {
     const id = `${voiceKey}|${mood}|${text}`;
     const known = this.blobs.get(id);
     if (known) return known;
@@ -174,7 +174,7 @@ export class VoiceEngine {
     const res = await fetch("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, mood, signature }),
+      body: JSON.stringify({ text, mood }),
     });
     if (!res.ok) {
       const code = (await res.json().catch(() => null))?.error;

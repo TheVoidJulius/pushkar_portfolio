@@ -4,7 +4,7 @@
 //   npm run voice:bake -- --yes Generates only clips that are missing or changed
 //
 // Covers section narration (built from supabase/seed-content.json), her quips
-// (mikuro-lines.json) and the scripted scenes (wake-up, snow house).
+// (mikuro-lines.json) and the scripted scenes (wake-up, the planet footer).
 // Clips go to public/voice/ (commit them); the site looks them up by text.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

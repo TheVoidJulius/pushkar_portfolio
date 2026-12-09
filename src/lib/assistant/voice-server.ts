@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,27 +77,6 @@ export function voiceFingerprint(c: VoiceConfig) {
     .update([c.voiceId, c.model, c.stability, c.similarity, c.style, c.speed].join("|"))
     .digest("hex")
     .slice(0, 16);
-}
-
-// ---------------------------------------------------------------------------
-// Signed speech: /api/tts only voices text this server produced, so nobody can
-// use the public endpoint to spend the owner's credits on arbitrary text.
-// ---------------------------------------------------------------------------
-const signingKey = () => {
-  const key = process.env.ELEVENLABS_API_KEY?.trim();
-  return key ? createHash("sha256").update(`mikuro-speech-signing:${key}`).digest() : null;
-};
-
-export function signSpeech(text: string) {
-  const key = signingKey();
-  return key ? createHmac("sha256", key).update(text).digest("hex").slice(0, 40) : null;
-}
-
-export function verifySpeech(text: string, signature: string | undefined) {
-  if (!signature) return false;
-  const expected = signSpeech(text);
-  if (!expected || expected.length !== signature.length) return false;
-  return timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
 }
 
 // ---------------------------------------------------------------------------

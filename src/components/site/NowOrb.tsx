@@ -72,7 +72,7 @@ export function NowOrb() {
     if (state !== "live" || said.current) return;
     const t = setTimeout(() => {
       const s = live.current;
-      if (said.current || !s.cinemaDone || s.intro || s.narrating || s.stage) return;
+      if (said.current || !s.cinemaDone || s.intro || s.narrating) return;
       said.current = s.showQuip({ id: "now-live", ...NOW_LINES.live });
     }, 20_000);
     return () => clearTimeout(t);
