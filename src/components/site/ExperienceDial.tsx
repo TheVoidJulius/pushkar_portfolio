@@ -3,7 +3,6 @@
 import {
   AnimatePresence,
   motion,
-  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -11,7 +10,7 @@ import {
   useTransform,
 } from "motion/react";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Experience } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { SectionPill } from "./Chrome";
@@ -47,12 +46,8 @@ const cardWarp = {
   }),
 };
 
-/**
- * The dial's ticks and company names. The chromatic ghost layers reuse it
- * without the names (`labels={false}`): ghosted text read as three names
- * piled on each other, while ghosted ticks still give the split.
- */
-function DialFace({ items, active, step, labels = true }: { items: Experience[]; active: number; step: number; labels?: boolean }) {
+/** The dial's ticks and company names. */
+function DialFace({ items, active, step }: { items: Experience[]; active: number; step: number }) {
   // Ticks every 2°, longer every 10°
   const ticks = useMemo(() => Array.from({ length: 180 }, (_, i) => i * 2), []);
   return (
@@ -78,8 +73,6 @@ function DialFace({ items, active, step, labels = true }: { items: Experience[];
           <line x1="500" y1="10" x2="500" y2="40" stroke="currentColor" strokeWidth="2.2" className={i === active ? "text-ink" : "text-ink-3"} />
           {/* a live dot for the roles still going */}
           {e.is_current && <circle cx="500" cy="48" r="3" className="fill-mint" />}
-          {labels && (
-          <>
           <text
             x="500"
             y="68"
@@ -92,8 +85,6 @@ function DialFace({ items, active, step, labels = true }: { items: Experience[];
           <text x="500" y="83" textAnchor="middle" className="fill-ink-3" style={{ fontSize: 9.5, fontFamily: "var(--font-mono, monospace)", opacity: 0.8 }}>
             {new Date(`${e.start_date}T00:00:00Z`).getUTCFullYear()}
           </text>
-          </>
-          )}
         </g>
       ))}
     </>
@@ -116,79 +107,15 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   const smooth = useSpring(scrollYProgress, { stiffness: 90, damping: 24, mass: 0.6 });
   const rotate = useTransform(smooth, [0.08, 0.92], [0, -(n - 1) * STEP]);
 
-  // Warp intensity (0..1) and chromatic ghost offset (degrees), from how fast
-  // the dial turns. Measured in our own frame loop: it attacks fast, releases
-  // gently and returns exactly to 0 at rest (Motion's useVelocity can stall
-  // on a non-zero value once scrolling stops, leaving the glow lit).
-  const warp = useMotionValue(0);
-  const lag = useMotionValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    let running = false;
-    let prevVal = rotate.get();
-    let prevT = performance.now();
-    let frameT = 0;
-    let vel = 0; // degrees per second, smoothed
-    let w = 0;
-    // Speed is measured when the dial actually moves...
-    const onChange = (v: number) => {
-      const now = performance.now();
-      const dt = Math.max(0.004, (now - prevT) / 1000);
-      const inst = (v - prevVal) / dt;
-      prevVal = v;
-      prevT = now;
-      vel += (inst - vel) * (1 - Math.exp(-dt * 18));
-      if (!running) {
-        running = true;
-        frameT = now;
-        raf = requestAnimationFrame(loop);
-      }
-    };
-    // ...and this loop eases the effect in and out between moves
-    const loop = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0.001, (now - frameT) / 1000));
-      frameT = now;
-      const idle = now - prevT;
-      if (idle > 50) vel *= Math.exp(-dt * 10); // stopped moving: let the speed fall away
-      const target = Math.min(1, Math.abs(vel) / 22);
-      w += (target - w) * (1 - Math.exp(-dt * (target > w ? 14 : 4.5)));
-      warp.set(w);
-      // Ghosts trail/lead the ring by ~140ms of its motion
-      lag.set(Math.max(-6, Math.min(6, vel * 0.14)));
-      if (idle > 120 && Math.abs(vel) < 0.05 && w < 0.004) {
-        vel = w = 0;
-        warp.set(0);
-        lag.set(0);
-        running = false;
-        return;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-    const unsubscribe = rotate.on("change", onChange);
-    return () => {
-      unsubscribe();
-      cancelAnimationFrame(raf);
-    };
-  }, [rotate, reduce, warp, lag]);
-  const ghostA = useTransform(() => rotate.get() + lag.get());
-  const ghostB = useTransform(() => rotate.get() - lag.get() * 0.6);
-  const ghostOpacity = useTransform(warp, [0, 1], [0, 0.9]);
-  // At rest the two full-size ghost layers are skipped entirely (they are huge, blended layers)
-  const ghostVisibility = useTransform(ghostOpacity, (o) => (o < 0.02 ? "hidden" : "visible"));
-  const rimOpacity = useTransform(warp, [0, 1], [0, 1]);
-  const flareOpacity = useTransform(warp, [0, 0.15, 1], [0, 0.25, 1]);
-  const flareScale = useTransform(warp, [0, 1], [0.75, 1.15]);
-
   const [active, setActive] = useState(0);
   const [dir, setDir] = useState(1);
-  const [warpKey, setWarpKey] = useState(0);
+  const [moved, setMoved] = useState(false); // the sheen plays on changes, not on first view
   useMotionValueEvent(smooth, "change", (v) => {
     const p = Math.min(1, Math.max(0, (v - 0.08) / 0.84));
     const next = Math.round(p * (n - 1));
     if (next !== active) {
       setDir(next > active ? 1 : -1);
-      setWarpKey((k) => k + 1);
+      setMoved(true);
       setActive(next);
     }
   });
@@ -198,16 +125,6 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   return (
     <section id="experience" ref={ref} aria-labelledby="experience-title" style={{ height: `${110 + n * 34}vh` }} className="relative">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center overflow-hidden">
-        {/* Lens glows and side flares, lit by the dial's speed */}
-        {effects && (
-          <div aria-hidden className="pointer-events-none absolute inset-0">
-            <motion.span className="chrome-glow chrome-glow-top" style={{ opacity: flareOpacity, scaleX: flareScale }} />
-            <motion.span className="chrome-glow chrome-glow-bottom" style={{ opacity: flareOpacity, scaleX: flareScale }} />
-            <motion.span className="chrome-flare chrome-flare-left" style={{ opacity: flareOpacity, scaleY: flareScale }} />
-            <motion.span className="chrome-flare chrome-flare-right" style={{ opacity: flareOpacity, scaleY: flareScale }} />
-          </div>
-        )}
-
         <h2 id="experience-title" className="relative mt-[11vh] shrink-0">
           <SectionPill n={3}>Experience</SectionPill>
         </h2>
@@ -215,27 +132,6 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
         {/* The dial */}
         <div className="exp-dial pointer-events-none absolute left-1/2 aspect-square w-[max(128vw,720px)] -translate-x-1/2 md:w-[min(1100px,84vw)]">
           <div className="absolute inset-0 rounded-full bg-surface" />
-          {effects && <motion.div aria-hidden className="chrome-rim absolute inset-0 rounded-full" style={{ opacity: rimOpacity }} />}
-          {effects && (
-            <>
-              <motion.svg
-                viewBox="0 0 1000 1000"
-                className="dial-ghost dial-ghost-cyan absolute inset-0 h-full w-full will-change-transform"
-                style={{ rotate: ghostA, opacity: ghostOpacity, visibility: ghostVisibility }}
-                aria-hidden
-              >
-                <DialFace items={items} active={active} step={STEP} labels={false} />
-              </motion.svg>
-              <motion.svg
-                viewBox="0 0 1000 1000"
-                className="dial-ghost dial-ghost-magenta absolute inset-0 h-full w-full will-change-transform"
-                style={{ rotate: ghostB, opacity: ghostOpacity, visibility: ghostVisibility }}
-                aria-hidden
-              >
-                <DialFace items={items} active={active} step={STEP} labels={false} />
-              </motion.svg>
-            </>
-          )}
           <motion.svg viewBox="0 0 1000 1000" className="absolute inset-0 h-full w-full will-change-transform" style={{ rotate }} aria-hidden>
             <DialFace items={items} active={active} step={STEP} />
           </motion.svg>
@@ -260,8 +156,8 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                   transition={{ duration: 0.5, ease }}
                   className="relative overflow-hidden rounded-[20px] bg-bg-elevated p-5 shadow-soft md:p-6"
                 >
-                  {effects && warpKey > 0 && <span key={warpKey} aria-hidden data-dir={dir} className="warp-streak chrome-streak" />}
-                  <div key={`c${warpKey}`} className={effects && warpKey > 0 ? "chroma-split" : undefined}>
+                  {effects && moved && <span aria-hidden data-dir={dir} className="warp-streak" />}
+                  <div>
                     <div className="flex items-center justify-between gap-3 font-mono text-[12px] text-ink-3">
                       <span>
                         {fmt(cur.start_date)} — {cur.is_current ? "Present" : cur.end_date ? fmt(cur.end_date) : ""}
@@ -325,7 +221,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
                       <Image src={cur.logo_url} alt="" fill sizes="28px" className="object-cover" unoptimized={cur.logo_url.endsWith(".svg")} />
                     </span>
                   )}
-                  <span className={`text-[19px] font-semibold tracking-[-0.03em] ${effects && warpKey > 0 ? "chroma-split" : ""}`} key={`n${warpKey}`}>
+                  <span className="text-[19px] font-semibold tracking-[-0.03em]">
                     {cur.company}
                   </span>
                 </motion.div>
