@@ -30,9 +30,9 @@ export function SeatTicket({
       {/* The stub, with the two passes */}
       <span
         aria-hidden
-        className="relative grid w-[112px] shrink-0 place-items-center py-6 sm:w-[168px]"
+        className="relative grid w-[88px] shrink-0 place-items-center py-6 min-[360px]:w-[96px] sm:w-[168px]"
       >
-        <span className="relative h-[52px] w-[82px] sm:h-[68px] sm:w-[108px]">
+        <span className="relative h-[46px] w-[72px] sm:h-[68px] sm:w-[108px]">
           <MiniPass
             amount={abroad}
             paper="#f6f4ff"
@@ -57,21 +57,24 @@ export function SeatTicket({
         <span className="sp-notch absolute -bottom-[11px] left-0 size-5 -translate-x-1/2 rounded-full bg-bg ring-1 ring-line [clip-path:inset(0_0_50%_0)]" />
       </span>
 
-      <span className="flex min-w-0 flex-1 items-center justify-between gap-3 py-5 pr-4 pl-4 sm:gap-4 sm:pr-5 sm:pl-7">
+      <span className="flex min-w-0 flex-1 items-center justify-between gap-2.5 py-5 pr-3 pl-3.5 sm:gap-4 sm:pr-5 sm:pl-7">
         <span className="min-w-0">
           <span className="block text-[11px] font-medium tracking-[0.12em] whitespace-nowrap text-ink-3 uppercase sm:text-[11.5px] sm:tracking-[0.14em]">
             Admit one<span className="hidden sm:inline"> · forever</span>
           </span>
-          <span className="mt-1 block font-display text-[24px] leading-tight tracking-tight sm:text-[28px]">
+          <span className="mt-1 block font-display text-[21px] leading-tight tracking-tight whitespace-nowrap min-[360px]:text-[24px] sm:text-[28px]">
             Take a seat
           </span>
-          <span className="mt-1 block text-[13.5px] text-ink-3 sm:text-[14px]">
-            ₹{inr} in India · {abroad} elsewhere
+          {/* On phones the two prices take a line each instead of wrapping mid-way */}
+          <span className="mt-1 block text-[13px] leading-snug text-ink-3 min-[360px]:text-[13.5px] sm:text-[14px] sm:leading-normal">
+            <span className="block whitespace-nowrap sm:inline">₹{inr} in India</span>
+            <span className="hidden sm:inline"> · </span>
+            <span className="block whitespace-nowrap sm:inline">{abroad} elsewhere</span>
             <span className="hidden sm:inline"> · one time</span>
           </span>
         </span>
-        <span className="seat-go grid size-10 shrink-0 sm:size-12 place-items-center rounded-full bg-ink text-bg group-hover:bg-accent group-hover:text-accent-ink">
-          <ArrowRight className="size-5" />
+        <span className="seat-go grid size-9 shrink-0 place-items-center rounded-full bg-ink text-bg group-hover:bg-accent group-hover:text-accent-ink sm:size-12">
+          <ArrowRight className="size-[18px] sm:size-5" />
         </span>
       </span>
     </Link>
@@ -111,7 +114,7 @@ function MiniPass({
         </svg>
         Mikuro
       </span>
-      <span className="absolute bottom-[10%] left-[10%] text-[12px] leading-none font-bold sm:text-[15px]">
+      <span className="absolute bottom-[10%] left-[12%] text-[11px] leading-none font-bold sm:left-[10%] sm:text-[15px]">
         {amount}
       </span>
     </span>
