@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { scrollToSection } from "@/lib/scroll";
+import { HeroChips } from "./Chrome";
 import type { Profile } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 
@@ -58,13 +59,14 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
         {showAssistant && <MomoLine id="hero" align="right" size={112} className="mt-16 hidden md:flex" />}
       </div>
       {showAssistant && <MomoLine id="hero" align="left" size={84} className="mt-8 md:hidden" />}
+      {showAssistant && <HeroChips />}
 
       {/* Where Momo first appears, before she settles beside her line */}
       {showAssistant && (
         <div data-momo-anchor="intro" aria-hidden className="pointer-events-none absolute top-[26%] left-[55%] size-[clamp(150px,19vw,250px)] md:left-[58%]" />
       )}
 
-      <div className="mt-auto grid items-end gap-10 pt-24 md:grid-cols-[minmax(0,420px)_1fr_minmax(0,240px)]">
+      <div className="mt-auto grid items-end gap-10 pt-10 md:pt-24 md:grid-cols-[minmax(0,420px)_1fr_minmax(0,240px)]">
         <div className="hero-rise" style={{ "--d": "0.9s" } as React.CSSProperties}>
           <p className="text-ink">{profile.introduction}</p>
           <p className="mt-4 text-ink-3">{profile.description}</p>

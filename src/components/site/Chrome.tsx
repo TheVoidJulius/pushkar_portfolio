@@ -368,56 +368,83 @@ export function TopNav({ showAssistant }: { showAssistant: boolean }) {
   );
 }
 
-/** Bottom-centre chips: "Tap for sound" and "Skip intro" */
-export function BottomChips() {
+/** The "Tap for sound", "Skip narration" and "Stop tour" chips themselves. */
+function ChipButtons() {
   const a = useAssistant();
-  const showSound = a.needsSound;
-  const showSkip = a.introPlaying;
+  return (
+    <AnimatePresence>
+      {a.needsSound && (
+        <motion.button
+          key="sound"
+          type="button"
+          onClick={a.enableSound}
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.98 }}
+          transition={{ duration: 0.3, ease }}
+          className="float-btn pointer-events-auto gap-2 !flex px-4 text-[13.5px]"
+        >
+          <Volume2 className="size-[14px]" strokeWidth={2.2} /> Tap for sound
+        </motion.button>
+      )}
+      {a.introPlaying && (
+        <motion.button
+          key="skip"
+          type="button"
+          onClick={a.skipIntro}
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 8, scale: 0.98 }}
+          transition={{ duration: 0.3, ease }}
+          className="float-btn pointer-events-auto !flex px-4 text-[13.5px] text-ink-3"
+        >
+          Skip narration
+        </motion.button>
+      )}
+      {a.touring && (
+        <motion.button
+          key="tour"
+          type="button"
+          onClick={a.stopTour}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 8 }}
+          className="float-btn pointer-events-auto !flex px-4 text-[13.5px]"
+        >
+          Stop tour
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Bottom-centre floating chips. On phones the hero shows the same chips in
+ * the page (HeroChips), so while that spot is on screen these stay hidden
+ * instead of covering the hero's buttons and stats.
+ */
+export function BottomChips() {
+  const [heroSlotOnScreen, setHeroSlotOnScreen] = useState(false);
+  useEffect(() => {
+    const slot = document.getElementById("hero-chips");
+    if (!slot) return;
+    // display:none on wider screens, so it never counts as on screen there
+    const io = new IntersectionObserver(([e]) => setHeroSlotOnScreen(e.isIntersecting));
+    io.observe(slot);
+    return () => io.disconnect();
+  }, []);
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center gap-2">
-      <AnimatePresence>
-        {showSound && (
-          <motion.button
-            key="sound"
-            type="button"
-            onClick={a.enableSound}
-            initial={{ opacity: 0, y: 12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.3, ease }}
-            className="float-btn pointer-events-auto gap-2 !flex px-4 text-[13.5px]"
-          >
-            <Volume2 className="size-[14px]" strokeWidth={2.2} /> Tap for sound
-          </motion.button>
-        )}
-        {showSkip && (
-          <motion.button
-            key="skip"
-            type="button"
-            onClick={a.skipIntro}
-            initial={{ opacity: 0, y: 12, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.3, ease }}
-            className="float-btn pointer-events-auto !flex px-4 text-[13.5px] text-ink-3"
-          >
-            Skip narration
-          </motion.button>
-        )}
-        {a.touring && (
-          <motion.button
-            key="tour"
-            type="button"
-            onClick={a.stopTour}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            className="float-btn pointer-events-auto !flex px-4 text-[13.5px]"
-          >
-            Stop tour
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {!heroSlotOnScreen && <ChipButtons />}
+    </div>
+  );
+}
+
+/** Phones only: the chips in the hero's open space, under Mikuro's line. */
+export function HeroChips() {
+  return (
+    <div id="hero-chips" className="mt-8 flex min-h-11 justify-center gap-2 md:hidden">
+      <ChipButtons />
     </div>
   );
 }
