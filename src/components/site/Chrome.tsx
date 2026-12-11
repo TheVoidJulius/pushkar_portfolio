@@ -72,7 +72,7 @@ function useMedia(query: string) {
 /**
  * Which of `ids` the reader is in: of the page's sections, the last one whose top
  * has passed 40% of the screen, rounded back to the nearest id in the list (so
- * Skills counts as Work and GitHub as Experience). `hold` pauses it while a
+ * Skills and GitHub count as Experience). `hold` pauses it while a
  * click scrolls past the sections in between.
  */
 function useSectionInView(ids: string[], hold: RefObject<number>) {

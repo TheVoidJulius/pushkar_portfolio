@@ -35,15 +35,15 @@ type Item = { id: string; group: string; label: string; hint?: string; keywords?
 const HOME_SECTIONS: [string, string][] = [
   ["hero", "Home"],
   ["work", "Projects"],
-  ["skills", "Skills"],
+  ["testimonials", "Testimonials"],
   ["experience", "Experience"],
+  ["skills", "Skills"],
   ["github", "GitHub activity"],
   ["about", "About"],
-  ["testimonials", "Testimonials"],
   ["shelf", "Shelf: certificates, books, bookmarks"],
   ["components", "Components library"],
-  ["sponsor", "Sponsor"],
   ["contact", "Contact"],
+  ["sponsor", "Sponsor"],
 ];
 
 const RECENT_KEY = "palette-recent";

@@ -123,7 +123,7 @@ export function ExperienceDial({ items, showAssistant }: { items: Experience[]; 
   const effects = !reduce;
 
   return (
-    <section id="experience" ref={ref} aria-labelledby="experience-title" style={{ height: `${110 + n * 34}vh` }} className="relative">
+    <section id="experience" ref={ref} aria-labelledby="experience-title" style={{ height: `${110 + n * 22}vh` }} className="relative">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center overflow-hidden">
         <h2 id="experience-title" className="relative mt-[11vh] shrink-0">
           <SectionPill n={3}>Experience</SectionPill>

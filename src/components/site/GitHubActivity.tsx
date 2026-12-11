@@ -126,7 +126,7 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
           {showAssistant && <MomoLine id="github" size={96} className="-ml-2 mb-10" />}
           <FadeUp>
             <h2 id="github-title">
-              <SectionPill n={4}>GitHub</SectionPill>
+              <SectionPill n={5}>GitHub</SectionPill>
             </h2>
             <p className="mt-6 max-w-md text-[22px] leading-snug font-medium tracking-[-0.02em] text-ink md:text-[26px]">
               A year of {source === "github" ? "commits" : "LeetCode"}, grown into a <Scribble>bonsai.</Scribble>
@@ -138,13 +138,15 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
               The season follows the calendar. Hover or tap the tree to read a week.
             </p>
 
-            {data && year && (
-              <dl className="mt-8 grid max-w-md grid-cols-3 gap-3">
+            {/* Shown (with dashes) while loading too, so the page below doesn't
+                jump when the numbers arrive after the reader has scrolled past */}
+            {state.status !== "error" && (
+              <dl className="mt-8 grid max-w-md grid-cols-3 gap-3" aria-busy={!year}>
                 {[
                   // The bonsai card already shows totals and streaks; these add to it
-                  [String(year.active), "active days this year"],
-                  [String(year.busiest.count), "on the busiest day"],
-                  [year.perDay.toFixed(1), "a day, on average"],
+                  [year ? String(year.active) : "–", "active days this year"],
+                  [year ? String(year.busiest.count) : "–", "on the busiest day"],
+                  [year ? year.perDay.toFixed(1) : "–", "a day, on average"],
                 ].map(([v, k]) => (
                   <div key={k} className="flex flex-col-reverse justify-end rounded-2xl bg-surface px-4 py-3">
                     <dt className="mt-0.5 text-[12.5px] leading-tight text-ink-3">{k}</dt>
@@ -168,20 +170,24 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
               {data && <span className="font-mono text-[12px] text-ink-3">updated {ago(data.updatedAt)}</span>}
             </div>
 
-            {data && (
+            {state.status !== "error" && (
               <div className="mt-6 max-w-md">
-                <div className="flex flex-wrap items-center gap-3">
+                {/* On phones the pill always takes its own line, loading or not */}
+                <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
                   <button
                     type="button"
+                    disabled={!data}
                     onClick={() => setPicking((v) => !v)}
                     aria-expanded={picking}
                     aria-controls="bonsai-blossoms"
-                    className="chrome-btn text-[14.5px] font-medium"
+                    className="chrome-btn text-[14.5px] font-medium disabled:cursor-wait disabled:opacity-60"
                   >
                     Water the tree <span aria-hidden className="ml-1.5">💧</span>
                   </button>
                   <span className="chip chip-mono" role="status">
-                    {bonsai.total === 0 ? (
+                    {!data ? (
+                      "Loading…"
+                    ) : bonsai.total === 0 ? (
                       "Not watered yet"
                     ) : (
                       <>
@@ -257,9 +263,14 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
             />
           ) : (
             <div
-              className="grid aspect-[560/640] w-full max-w-[560px] place-items-center rounded-[22px] border border-line bg-bg-elevated p-6 text-center text-ink-3 shadow-soft"
+              className="relative w-full max-w-[560px] rounded-[22px] border border-line bg-bg-elevated text-center text-ink-3 shadow-soft"
               aria-live="polite"
             >
+              {/* The loaded card is ~78% of its width tall plus a fixed 182px
+                  (header, stats, legend): the placeholder matches it */}
+              <div aria-hidden className="h-[182px]" />
+              <div aria-hidden className="aspect-[560/435]" />
+              <div className="absolute inset-0 grid place-items-center p-6">
               {state.status === "error" ? (
                 <p>
                   The bonsai couldn&apos;t reach {meta.label} just now.
@@ -269,6 +280,7 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
               ) : (
                 <p className="font-mono text-[12.5px] tracking-[0.12em] uppercase">Planting the seed…</p>
               )}
+              </div>
             </div>
           )}
         </FadeUp>
