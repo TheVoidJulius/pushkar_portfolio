@@ -14,6 +14,7 @@ export function NextUp({ to, label }: { to: string; label: string }) {
     <div className="container-page flex justify-center pb-6">
       <button
         type="button"
+        data-track={`next: ${label.toLowerCase()}`}
         onClick={() => scrollToSection(to)}
         className="group inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[12px] tracking-[0.04em] text-ink-3 transition hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
       >
@@ -32,6 +33,7 @@ export function TalkNudge() {
       <p className="text-ink-3">Like something here?</p>
       <button
         type="button"
+        data-track="nudge: let's talk"
         onClick={() => scrollToSection("contact")}
         className="group inline-flex items-center gap-2 text-[17px] font-medium text-ink transition hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
       >

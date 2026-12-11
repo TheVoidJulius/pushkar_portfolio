@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Caveat, Geist_Mono, Inter } from "next/font/google";
 import { ThemeScript } from "@/components/ThemeScript";
 import "./globals.css";
+import { Tracker } from "@/components/analytics/Tracker";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-dvh">
         <ThemeScript />
         {children}
+        <Tracker />
       </body>
     </html>
   );

@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, useReducedMotion } from "motion/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { track } from "@/components/analytics/Tracker";
 import type { Project } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp, SectionPill } from "./Chrome";
@@ -14,6 +15,10 @@ export function Work({ projects, showAssistant }: { projects: Project[]; showAss
   const [openId, setOpenId] = useState<string | null>(null);
   const closeDialog = useCallback(() => setOpenId(null), []);
   const open = projects.find((p) => p.id === openId) ?? null;
+  // Which projects people open, for the dashboard
+  useEffect(() => {
+    if (open) track(`project: ${open.title}`);
+  }, [open]);
   // The arc stage needs WebGL 2 and motion; otherwise a calm grid shows the same projects
   const reduce = useReducedMotion();
   const [arcFailed, setArcFailed] = useState(false);

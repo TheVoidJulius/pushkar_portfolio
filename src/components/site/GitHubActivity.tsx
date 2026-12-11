@@ -177,6 +177,7 @@ export function GitHubActivity({ showAssistant }: { showAssistant: boolean }) {
                   <button
                     type="button"
                     disabled={!data}
+                    data-track="github: water the tree"
                     onClick={() => setPicking((v) => !v)}
                     aria-expanded={picking}
                     aria-controls="bonsai-blossoms"
