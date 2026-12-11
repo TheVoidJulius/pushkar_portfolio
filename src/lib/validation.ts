@@ -35,8 +35,18 @@ export const SponsorClaimSchema = z.object({
     .trim()
     .min(3, "Add the UPI transaction ID or the email you paid with, so I can match it.")
     .max(200),
+  // Which seat: a UPI payment always has a 12-digit UTR, so that one is checked
+  plan: z.enum(["india", "intl"]).optional(),
   // Honeypot — real people leave this empty
   website: z.string().max(0).optional().default(""),
+}).superRefine((d, ctx) => {
+  if (d.plan === "india" && !/^\d{12}$/.test(d.contact.replace(/\s/g, ""))) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["contact"],
+      message: "Add the 12-digit UPI transaction ID (UTR / UPI Ref No.) from your payment app.",
+    });
+  }
 });
 
 export type SponsorClaimInput = z.input<typeof SponsorClaimSchema>;

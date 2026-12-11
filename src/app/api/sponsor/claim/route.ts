@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Please check the form.", fields: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
 
-  const { website, url, logo_url, ...rest } = parsed.data;
+  const { website, url, logo_url, plan, ...rest } = parsed.data;
   if (website) return Response.json({ ok: true }); // bot: pretend success
 
   if (!isSupabaseConfigured) {
@@ -41,7 +41,8 @@ export async function POST(req: Request) {
     p_url: url || null,
     p_logo_url: logo_url || null,
     p_note: rest.note,
-    p_contact: rest.contact,
+    // Tagged so the payment is easy to look up in the UPI app or on Buy Me a Coffee
+    p_contact: plan === "india" ? `UTR ${rest.contact.replace(/\s/g, "")}` : plan === "intl" ? `BMC: ${rest.contact}` : rest.contact,
   });
   if (error?.message.includes("claims_closed")) return Response.json({ error: "Claims are closed right now." }, { status: 403 });
   if (error?.message.includes("too_many")) {

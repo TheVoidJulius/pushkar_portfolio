@@ -8,10 +8,15 @@ const inputCls =
   "w-full rounded-xl border border-transparent bg-bg px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-ink-3 focus:border-ink/40 aria-[invalid=true]:border-accent";
 
 type Key = "name" | "url" | "logo_url" | "note" | "contact";
-const empty: Required<SponsorClaimInput> = { name: "", url: "", logo_url: "", note: "", contact: "", website: "" };
+const empty: Required<Omit<SponsorClaimInput, "plan">> = { name: "", url: "", logo_url: "", note: "", contact: "", website: "" };
 
 /** "Already paid? Claim your seat": name, link, logo; arrives as a draft for the owner. */
-export function SponsorClaim({ onName, onSent, contactLabel }: { onName?: (name: string) => void; onSent?: () => void; contactLabel?: string } = {}) {
+export function SponsorClaim({
+  onName,
+  onSent,
+  contactLabel,
+  plan,
+}: { onName?: (name: string) => void; onSent?: () => void; contactLabel?: string; plan?: "india" | "intl" } = {}) {
   const [v, setV] = useState(empty);
   const [errors, setErrors] = useState<Partial<Record<Key, string>>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -25,7 +30,7 @@ export function SponsorClaim({ onName, onSent, contactLabel }: { onName?: (name:
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { SponsorClaimSchema } = await import("@/lib/validation");
-    const parsed = SponsorClaimSchema.safeParse(v);
+    const parsed = SponsorClaimSchema.safeParse({ ...v, plan });
     if (!parsed.success) {
       const f = parsed.error.flatten().fieldErrors;
       setErrors({ name: f.name?.[0], url: f.url?.[0], logo_url: f.logo_url?.[0], note: f.note?.[0], contact: f.contact?.[0] });
@@ -81,7 +86,13 @@ export function SponsorClaim({ onName, onSent, contactLabel }: { onName?: (name:
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {field("logo_url", "Logo or avatar image link (optional)", { type: "url", placeholder: "https://…/logo.png" })}
-        {field("contact", contactLabel ?? "UPI transaction ID (UTR) or the email you paid with", { placeholder: "Only I see this" })}
+        {field(
+          "contact",
+          contactLabel ?? "UPI transaction ID (UTR) or the email you paid with",
+          plan === "india"
+            ? { inputMode: "numeric", autoComplete: "off", maxLength: 16, placeholder: "12 digits, e.g. 412345678901" }
+            : { placeholder: "Only I see this" },
+        )}
       </div>
       {field("note", "A short note (optional)", { maxLength: 300, placeholder: "Shown when someone hovers your seat" })}
       <div aria-hidden className="absolute -left-[9999px]">

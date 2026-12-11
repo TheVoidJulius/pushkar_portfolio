@@ -60,11 +60,16 @@ export function SponsorsEditor({ initial, support }: { initial: Sponsor[]; suppo
           table="sponsors"
           title="Sponsors"
           noun="sponsor"
-          description="People who took a seat. Claims from the Sponsor section arrive here as drafts: check the payment (UPI app, Buy Me a Coffee), then publish."
+          description="People who took a seat. Claims from the Sponsor section arrive hidden, marked “Check payment”. Anyone can fill in the form, so publish only after you find the payment: search the UTR in your UPI app's history, or the name/email on Buy Me a Coffee. If there's no payment, delete it."
           initial={initial.map((s) => ({ ...s, published: Boolean(s.published), contact: s.contact ?? "" }))}
           schema={SponsorSchema}
           blank={(order) => ({ id: "", name: "", url: null, logo_url: null, note: "", contact: "", published: false, sort_order: order })}
-          summary={(s) => ({ title: s.name || "Untitled", subtitle: [s.contact, s.url].filter(Boolean).join(" · "), image: s.logo_url })}
+          summary={(s) => ({
+            title: s.name || "Untitled",
+            subtitle: [s.contact, s.url].filter(Boolean).join(" · "),
+            image: s.logo_url,
+            badge: !s.published && s.contact ? "Check payment" : undefined,
+          })}
           fields={[
             { key: "name", label: "Name", type: "text", max: 120 },
             { key: "url", label: "Their link", type: "url" },
