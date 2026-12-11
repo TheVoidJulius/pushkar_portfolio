@@ -3,7 +3,7 @@
 export const MOODS = ["happy", "excited", "curious", "gentle", "playful", "thinking", "confused", "surprised"] as const;
 export type Mood = (typeof MOODS)[number];
 
-export const SECTIONS = ["hero", "work", "skills", "experience", "github", "about", "contact"] as const;
+export const SECTIONS = ["hero", "work", "experience", "skills", "github", "about", "contact"] as const;
 export type SectionId = (typeof SECTIONS)[number];
 
 export const SECTION_LABELS: Record<SectionId, string> = {

@@ -18,11 +18,14 @@ export function Contact({
   name,
   footerNote,
   showAssistant,
+  afterContact,
 }: {
   contact: ContactDetails;
   name: string;
   footerNote: string;
   showAssistant: boolean;
+  /** Rendered between the contact block and the planet footer (the sponsor section) */
+  afterContact?: React.ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -103,6 +106,7 @@ export function Contact({
       </div>
 
       </div>
+      {afterContact}
       <PlanetFooter name={name} footerNote={footerNote} />
     </footer>
   );

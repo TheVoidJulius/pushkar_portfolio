@@ -59,7 +59,7 @@ function Rail() {
 
   // Sections depend on content (no sponsor section when it's off, etc.)
   useEffect(() => {
-    const read = () => setIds([...document.querySelectorAll<HTMLElement>("#hero, main section[id], #contact")].map((el) => el.id).filter((id) => id in LABELS));
+    const read = () => setIds([...document.querySelectorAll<HTMLElement>("#hero, main section[id], #contact, #contact section[id]")].map((el) => el.id).filter((id) => id in LABELS));
     read();
     const t = setTimeout(read, 1500); // late sections (client-only ones) settle
     return () => clearTimeout(t);

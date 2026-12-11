@@ -42,7 +42,7 @@ export function Skills({ categories, showAssistant }: { categories: SkillCategor
         {showAssistant && <MomoLine id="skills" size={100} className="text-left" />}
         <FadeUp>
           <h2 id="skills-title">
-            <SectionPill n={2}>Skills</SectionPill>
+            <SectionPill n={4}>Skills</SectionPill>
           </h2>
         </FadeUp>
         <FadeUp delay={0.05}>
