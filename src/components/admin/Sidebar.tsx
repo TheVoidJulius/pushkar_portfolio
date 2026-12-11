@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FolderKanban,
   Home,
+  ChartColumn,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -27,6 +28,7 @@ import { ThemeToggle } from "../site/ThemeToggle";
 
 const NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/analytics", label: "Analytics", icon: ChartColumn },
   { href: "/admin/hero", label: "Hero", icon: Home },
   { href: "/admin/projects", label: "Projects", icon: FolderKanban },
   { href: "/admin/skills", label: "Skills", icon: Sparkles },

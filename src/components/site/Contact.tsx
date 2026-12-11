@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Copy, Loader2, Send } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { track } from "@/components/analytics/Tracker";
 import type { ContactDetails } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp } from "./Chrome";
@@ -64,7 +65,7 @@ export function Contact({
                 )
               )}
               {contact.email && (
-                <button type="button" onClick={copy} className="inline-flex items-center gap-1.5 text-ink-3 transition hover:text-ink">
+                <button type="button" data-track="contact: copy email" onClick={copy} className="inline-flex items-center gap-1.5 text-ink-3 transition hover:text-ink">
                   {copied ? <Check className="size-4 text-mint" /> : <Copy className="size-4" />}
                   {copied ? "Copied" : contact.email}
                 </button>
@@ -180,6 +181,7 @@ function ContactForm() {
         throw new Error(data.error || "Something went wrong.");
       }
       setStatus("sent");
+      track("contact: form sent");
       setValues({ name: "", email: "", subject: "", message: "", website: "" });
     } catch (err) {
       setStatus("error");

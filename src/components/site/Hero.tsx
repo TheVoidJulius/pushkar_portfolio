@@ -71,10 +71,10 @@ export function Hero({ profile, showAssistant }: { profile: Profile; showAssista
           <p className="text-ink">{profile.introduction}</p>
           <p className="mt-4 text-ink-3">{profile.description}</p>
           <div className="mt-6 flex items-center gap-6">
-            <button type="button" onClick={() => go(profile.cta_secondary_href)} className="chrome-btn">
+            <button type="button" data-track="hero: get in touch" onClick={() => go(profile.cta_secondary_href)} className="chrome-btn">
               {profile.cta_secondary_label}
             </button>
-            <button type="button" onClick={() => go(profile.cta_primary_href)} className="text-ink-3 transition hover:text-ink">
+            <button type="button" data-track="hero: see my work" onClick={() => go(profile.cta_primary_href)} className="text-ink-3 transition hover:text-ink">
               {profile.cta_primary_label} →
             </button>
           </div>
