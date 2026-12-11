@@ -232,6 +232,7 @@ export function SponsorPage({
                       <SponsorClaim
                         onName={setHolder}
                         onSent={() => setStage("done")}
+                        plan={plan === "india" ? "india" : "intl"}
                         contactLabel={plan === "india" ? "UPI transaction ID (UTR) from your app" : "The name or email you used to pay"}
                       />
                     </div>
