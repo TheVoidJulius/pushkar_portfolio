@@ -70,6 +70,26 @@ function link(m: NonNullable<Listen["track_metadata"]>, user: string) {
   return `https://listenbrainz.org/user/${encodeURIComponent(user)}/`;
 }
 
+/**
+ * The album cover from Spotify's public oEmbed (no key), for when ListenBrainz
+ * has no release match, which is usual for "playing now". Cached for a day.
+ */
+async function spotifyCover(trackUrl: string | null) {
+  if (!trackUrl || !/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]+/.test(trackUrl)) return null;
+  try {
+    const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(trackUrl.split("?")[0])}`, {
+      next: { revalidate: 86400 },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    const { thumbnail_url } = (await res.json()) as { thumbnail_url?: string };
+    const u = new URL(String(thumbnail_url));
+    return u.protocol === "https:" && /(^|\.)(spotifycdn\.com|scdn\.co)$/.test(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 async function get(path: string) {
   const res = await fetch(API + path, { cache: "no-store", signal: AbortSignal.timeout(5000), headers: { "User-Agent": "portfolio-now-playing/1.0" } });
   if (!res.ok) throw new Error(`listenbrainz ${res.status}`);
@@ -95,14 +115,15 @@ export async function GET() {
     const playing = listen === now;
     // "Playing now" entries often lack the release match; borrow the cover when it's the same song
     const sameSong = last?.track_metadata && text(last.track_metadata.track_name) === title;
+    const url = link(m, user);
     const out: NowPlaying = {
       enabled: true,
       playing,
       title,
       artist: text(m.artist_name),
       album: text(m.release_name),
-      art: cover(m) ?? (sameSong && last?.track_metadata ? cover(last.track_metadata) : null),
-      url: link(m, user),
+      art: cover(m) ?? (sameSong && last?.track_metadata ? cover(last.track_metadata) : null) ?? (await spotifyCover(url)),
+      url,
       at: playing || typeof listen.listened_at !== "number" ? null : listen.listened_at,
     };
     return Response.json(out, { headers: { "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60" } });
