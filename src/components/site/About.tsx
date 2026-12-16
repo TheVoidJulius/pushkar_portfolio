@@ -4,8 +4,19 @@ import Image from "next/image";
 import type { AboutContent } from "@/lib/types";
 import { MomoLine } from "../momo/MomoLine";
 import { FadeUp, SectionPill } from "./Chrome";
+import { NowPlaying } from "./NowPlaying";
 
-export function About({ about, name, showAssistant }: { about: AboutContent; name: string; showAssistant: boolean }) {
+export function About({
+  about,
+  name,
+  showAssistant,
+  nowPlaying = false,
+}: {
+  about: AboutContent;
+  name: string;
+  showAssistant: boolean;
+  nowPlaying?: boolean;
+}) {
   return (
     <section id="about" aria-labelledby="about-title" className="container-page py-28 md:py-40">
       <div className="flex flex-col items-center gap-14 text-center">
@@ -25,7 +36,7 @@ export function About({ about, name, showAssistant }: { about: AboutContent; nam
             )}
           </div>
         </FadeUp>
-        <div>
+        <div className="min-w-0">
           <FadeUp>
             <p className="text-[17px] leading-[1.5]">{about.introduction}</p>
           </FadeUp>
@@ -53,6 +64,7 @@ export function About({ about, name, showAssistant }: { about: AboutContent; nam
               </ul>
             </FadeUp>
           )}
+          {nowPlaying && <NowPlaying showAssistant={showAssistant} />}
         </div>
       </div>
 

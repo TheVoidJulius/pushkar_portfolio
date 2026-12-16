@@ -58,7 +58,7 @@ export function PublicSite({ content, previewBanner }: { content: PortfolioConte
         <NextUp to="github" label="GitHub" />
         <GitHubActivity showAssistant={show} />
         <NextUp to="about" label="About" />
-        <About about={content.about} name={content.profile.name} showAssistant={show} />
+        <About about={content.about} name={content.profile.name} showAssistant={show} nowPlaying={Boolean(content.site.show_now_playing)} />
         <NextUp to="contact" label="Say hello" />
         <Shelf items={content.shelf} n={nShelf} />
         <ComponentsTeaser n={nComponents} />

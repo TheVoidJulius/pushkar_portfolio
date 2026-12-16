@@ -118,6 +118,12 @@ export const SiteSchema = z.object({
   meta_description: z.string().trim().max(300),
   footer_note: z.string().trim().max(300),
   show_assistant: z.boolean(),
+  show_now_playing: z.boolean().optional(),
+  lastfm_user: z
+    .string()
+    .trim()
+    .regex(/^([A-Za-z][A-Za-z0-9_-]{1,14})?$/, "That doesn't look like a Last.fm username (2–15 letters, numbers, _ or -).")
+    .optional(),
 });
 
 export const TestimonialSchema = z.object({
