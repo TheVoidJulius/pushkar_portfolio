@@ -96,15 +96,15 @@ export function SettingsEditor({ initial, content, email }: { initial: SiteSetti
           </Field>
           <Toggle checked={v.show_assistant} onChange={(x) => f.set("show_assistant", x)} label={`Show ${content.assistant.name} on the site`} description="Turn off to hide the cat assistant completely." />
         </Panel>
-        <Panel title="Listening now" description="A small card in About showing what you're playing on Spotify, through your free Last.fm account (link Spotify in Last.fm → Settings → Applications).">
+        <Panel title="Listening now" description="A small card in About showing what you're playing on Spotify, through your free ListenBrainz account (listenbrainz.org → Settings → Connect services → Spotify: record listens).">
           <Toggle
             checked={v.show_now_playing ?? false}
             onChange={(x) => f.set("show_now_playing", x)}
             label="Show what I'm listening to"
-            description={`Shows the song playing now, or the last one you played. ${content.assistant.name} mentions it too. Needs LASTFM_API_KEY on the server.`}
+            description={`Shows the song playing now, or the last one you played (Spotify can reach ListenBrainz a few minutes late). ${content.assistant.name} mentions it too.`}
           />
-          <Field label="Last.fm username" htmlFor="s-lastfm" error={f.errors.lastfm_user} hint="The name in your profile link: last.fm/user/<this>">
-            <Input id="s-lastfm" value={v.lastfm_user ?? ""} onChange={(e) => f.set("lastfm_user", e.target.value)} invalid={!!f.errors.lastfm_user} autoComplete="off" />
+          <Field label="ListenBrainz username" htmlFor="s-lb" error={f.errors.listenbrainz_user} hint="The name in your profile link: listenbrainz.org/user/<this>">
+            <Input id="s-lb" value={v.listenbrainz_user ?? ""} onChange={(e) => f.set("listenbrainz_user", e.target.value)} invalid={!!f.errors.listenbrainz_user} autoComplete="off" />
           </Field>
         </Panel>
         <SaveBar dirty={f.dirty} saving={saving} onSave={save} onReset={f.reset} />
