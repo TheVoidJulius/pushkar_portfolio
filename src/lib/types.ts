@@ -11,6 +11,9 @@ export type SiteSettings = {
   meta_description: string;
   footer_note: string;
   show_assistant: boolean;
+  /** "Listening now" card in About, from Last.fm. Missing until that migration runs. */
+  show_now_playing?: boolean;
+  lastfm_user?: string;
   updated_at?: string;
 };
 

@@ -96,6 +96,17 @@ export function SettingsEditor({ initial, content, email }: { initial: SiteSetti
           </Field>
           <Toggle checked={v.show_assistant} onChange={(x) => f.set("show_assistant", x)} label={`Show ${content.assistant.name} on the site`} description="Turn off to hide the cat assistant completely." />
         </Panel>
+        <Panel title="Listening now" description="A small card in About showing what you're playing on Spotify, through your free Last.fm account (link Spotify in Last.fm → Settings → Applications).">
+          <Toggle
+            checked={v.show_now_playing ?? false}
+            onChange={(x) => f.set("show_now_playing", x)}
+            label="Show what I'm listening to"
+            description={`Shows the song playing now, or the last one you played. ${content.assistant.name} mentions it too. Needs LASTFM_API_KEY on the server.`}
+          />
+          <Field label="Last.fm username" htmlFor="s-lastfm" error={f.errors.lastfm_user} hint="The name in your profile link: last.fm/user/<this>">
+            <Input id="s-lastfm" value={v.lastfm_user ?? ""} onChange={(e) => f.set("lastfm_user", e.target.value)} invalid={!!f.errors.lastfm_user} autoComplete="off" />
+          </Field>
+        </Panel>
         <SaveBar dirty={f.dirty} saving={saving} onSave={save} onReset={f.reset} />
 
         <Panel title="Backup" description="Download all your text content as a file, or restore from one. Images stay where they are.">
