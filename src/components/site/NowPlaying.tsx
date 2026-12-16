@@ -17,7 +17,7 @@ function ago(unix: number) {
 }
 
 /**
- * "Listening now" in About: what Pushkar plays on Spotify, through Last.fm.
+ * "Listening now" in About: what Pushkar plays on Spotify, through ListenBrainz.
  * Renders nothing until there's a track, and nothing at all when the owner
  * has it switched off. Refreshes every minute while it's on screen.
  */
@@ -81,7 +81,7 @@ export function NowPlaying({ showAssistant }: { showAssistant: boolean }) {
         />
         <span className="relative block size-16 overflow-hidden rounded-lg bg-surface-2 shadow-soft">
           {track.art ? (
-            // Last.fm's CDN serves the cover at the right size already
+            // The Cover Art Archive serves a 250px cover already
             // eslint-disable-next-line @next/next/no-img-element
             <img src={track.art} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
           ) : (
@@ -119,7 +119,7 @@ export function NowPlaying({ showAssistant }: { showAssistant: boolean }) {
             target="_blank"
             rel="noreferrer"
             data-track="about: now playing"
-            aria-label={`${label}: ${track.title} by ${track.artist}. Opens on Last.fm`}
+            aria-label={`${label}: ${track.title} by ${track.artist}. Opens in a new tab`}
             className="group flex w-full max-w-sm items-center gap-3 rounded-2xl border border-line bg-surface p-3 pr-4 transition hover:border-line-strong"
           >
             {inner}

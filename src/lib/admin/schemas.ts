@@ -119,10 +119,11 @@ export const SiteSchema = z.object({
   footer_note: z.string().trim().max(300),
   show_assistant: z.boolean(),
   show_now_playing: z.boolean().optional(),
-  lastfm_user: z
+  listenbrainz_user: z
     .string()
     .trim()
-    .regex(/^([A-Za-z][A-Za-z0-9_-]{1,14})?$/, "That doesn't look like a Last.fm username (2–15 letters, numbers, _ or -).")
+    .max(64, "Keep it under 64 characters.")
+    .regex(/^[^/\u0000-\u001f\u007f]*$/, "Just the username, not a link.")
     .optional(),
 });
 

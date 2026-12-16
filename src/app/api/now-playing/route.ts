@@ -5,10 +5,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * What Pushkar is listening to, for the card in About. Spotify scrobbles to
- * Last.fm, and Last.fm's API needs only a free key (Spotify's own API now
- * needs Premium). The key never leaves the server; the answer is cached at
- * the edge for 30 seconds, so Last.fm sees at most ~2 requests a minute.
+ * What Pushkar is listening to, for the card in About. Read from ListenBrainz
+ * (free, open source, no API key), which records Spotify plays once Spotify is
+ * connected in its settings. Spotify's own API needs Premium and Last.fm's
+ * needs Pro, so this is the free route. Cached at the edge for 30 seconds.
  */
 
 export type NowPlaying =
@@ -30,81 +30,80 @@ const off = (maxAge: number) =>
     headers: { "Cache-Control": `public, max-age=${maxAge}, s-maxage=${maxAge}` },
   });
 
-// Last.fm's grey star, sent when a track has no cover
-const PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f";
-
-type LfmImage = { size?: string; "#text"?: string };
-type LfmTrack = {
-  name?: string;
-  url?: string;
-  artist?: { "#text"?: string; name?: string };
-  album?: { "#text"?: string };
-  image?: LfmImage[];
-  date?: { uts?: string };
-  "@attr"?: { nowplaying?: string };
+type Listen = {
+  listened_at?: number;
+  playing_now?: boolean;
+  track_metadata?: {
+    track_name?: string;
+    artist_name?: string;
+    release_name?: string;
+    additional_info?: { origin_url?: string; spotify_id?: string; release_mbid?: string };
+    mbid_mapping?: { caa_id?: number; caa_release_mbid?: string; url_rels?: { url?: string }[] };
+  };
 };
 
+const API = "https://api.listenbrainz.org/1/user/";
 const text = (s: unknown, max = 200) => (typeof s === "string" ? s.trim().slice(0, max) : "");
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function art(images: LfmImage[] | undefined) {
-  const list = Array.isArray(images) ? images : [];
-  const pick = list.find((i) => i.size === "extralarge") ?? list.find((i) => i.size === "large") ?? list.at(-1);
-  const src = pick?.["#text"];
-  if (!src || src.includes(PLACEHOLDER)) return null;
-  try {
-    const u = new URL(src);
-    // Covers come from Last.fm's CDN (lastfm.freetls.fastly.net)
-    const ok = u.protocol === "https:" && (/(^|\.)last\.fm$/.test(u.hostname) || u.hostname === "lastfm.freetls.fastly.net");
-    return ok ? u.toString() : null;
-  } catch {
-    return null;
+/** The cover from the Cover Art Archive, when ListenBrainz matched the release. */
+function cover(m: NonNullable<Listen["track_metadata"]>) {
+  const id = m.mbid_mapping?.caa_id;
+  const rel = m.mbid_mapping?.caa_release_mbid;
+  if (typeof id === "number" && Number.isSafeInteger(id) && typeof rel === "string" && UUID.test(rel)) {
+    return `https://coverartarchive.org/release/${rel}/${id}-250.jpg`;
   }
+  return null;
 }
 
-const safeUrl = (s: unknown) => {
-  try {
-    const u = new URL(String(s));
-    return u.protocol === "https:" && /(^|\.)last\.fm$/.test(u.hostname) ? u.toString() : null;
-  } catch {
-    return null;
+/** Where a click goes: the track on Spotify if known, else the listening page. */
+function link(m: NonNullable<Listen["track_metadata"]>, user: string) {
+  const candidates = [m.additional_info?.origin_url, m.additional_info?.spotify_id, ...(m.mbid_mapping?.url_rels ?? []).map((r) => r.url)];
+  for (const c of candidates) {
+    try {
+      const u = new URL(String(c));
+      if (u.protocol === "https:" && u.hostname === "open.spotify.com") return u.toString();
+    } catch {
+      /* not a URL */
+    }
   }
-};
+  return `https://listenbrainz.org/user/${encodeURIComponent(user)}/`;
+}
+
+async function get(path: string) {
+  const res = await fetch(API + path, { cache: "no-store", signal: AbortSignal.timeout(5000), headers: { "User-Agent": "portfolio-now-playing/1.0" } });
+  if (!res.ok) throw new Error(`listenbrainz ${res.status}`);
+  const body = (await res.json()) as { payload?: { listens?: Listen[] } };
+  return body.payload?.listens?.[0] ?? null;
+}
 
 export async function GET() {
-  const key = process.env.LASTFM_API_KEY;
-  if (!key || !isSupabaseConfigured) return off(300);
-
+  if (!isSupabaseConfigured) return off(300);
   const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: site } = await db.from("site_settings").select("show_now_playing, lastfm_user").eq("id", 1).maybeSingle();
-  const user = typeof site?.lastfm_user === "string" ? site.lastfm_user : "";
-  if (!site?.show_now_playing || !/^[A-Za-z][A-Za-z0-9_-]{1,14}$/.test(user)) return off(60);
+  const { data: site } = await db.from("site_settings").select("show_now_playing, listenbrainz_user").eq("id", 1).maybeSingle();
+  const user = typeof site?.listenbrainz_user === "string" ? site.listenbrainz_user.trim() : "";
+  if (!site?.show_now_playing || !user) return off(60);
 
-  const api = new URL("https://ws.audioscrobbler.com/2.0/");
-  api.search = new URLSearchParams({ method: "user.getrecenttracks", user, api_key: key, format: "json", limit: "1" }).toString();
-
+  const u = encodeURIComponent(user);
   try {
-    const res = await fetch(api, { cache: "no-store", signal: AbortSignal.timeout(5000), headers: { "User-Agent": "portfolio-now-playing/1.0" } });
-    const body = (await res.json().catch(() => null)) as { recenttracks?: { track?: LfmTrack | LfmTrack[] }; message?: string } | null;
-    if (!res.ok || !body?.recenttracks) {
-      console.error("[now-playing] last.fm", res.status, body?.message);
-      return off(60);
-    }
-    const raw = body.recenttracks.track;
-    const t = Array.isArray(raw) ? raw[0] : raw;
-    const title = text(t?.name);
-    if (!t || !title) return off(60);
+    const [now, last] = await Promise.all([get(`${u}/playing-now`), get(`${u}/listens?count=1`)]);
+    const listen = now?.track_metadata?.track_name ? now : last;
+    const m = listen?.track_metadata;
+    const title = text(m?.track_name);
+    if (!listen || !m || !title) return off(60);
 
-    const playing = t["@attr"]?.nowplaying === "true";
-    const uts = Number(t.date?.uts);
+    const playing = listen === now;
+    // "Playing now" entries often lack the release match; borrow the cover when it's the same song
+    const sameSong = last?.track_metadata && text(last.track_metadata.track_name) === title;
     const out: NowPlaying = {
       enabled: true,
       playing,
       title,
-      artist: text(t.artist?.["#text"] ?? t.artist?.name),
-      album: text(t.album?.["#text"]),
-      art: art(t.image),
-      url: safeUrl(t.url),
-      at: playing || !Number.isFinite(uts) ? null : uts,
+      artist: text(m.artist_name),
+      album: text(m.release_name),
+      art: cover(m) ?? (sameSong && last?.track_metadata ? cover(last.track_metadata) : null),
+      url: link(m, user),
+      at: playing || typeof listen.listened_at !== "number" ? null : listen.listened_at,
     };
     return Response.json(out, { headers: { "Cache-Control": "public, max-age=15, s-maxage=30, stale-while-revalidate=60" } });
   } catch (err) {
